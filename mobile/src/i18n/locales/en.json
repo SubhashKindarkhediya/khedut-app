@@ -1,0 +1,113 @@
+{
+    "common": {
+        "appName": "KhedutApp",
+        "appTagline": "Simple and accurate ledger for your farm",
+        "continue": "Continue",
+        "save": "Save",
+        "cancel": "Cancel",
+        "skip": "Skip for now",
+        "loading": "Please wait...",
+        "open": "Open",
+        "comingSoon": "Coming Soon",
+        "changeLanguage": "Change Language",
+        "logout": "Logout",
+        "logoutConfirm": "Are you sure you want to logout?",
+        "yes": "Yes",
+        "no": "No",
+        "error": "Error",
+        "success": "Success"
+    },
+    "auth": {
+        "loginTitle": "Welcome to KhedutApp",
+        "loginSubtitle": "Enter your mobile number to continue",
+        "phoneLabel": "Mobile Number",
+        "phonePlaceholder": "10-digit mobile number",
+        "sendOtp": "Send OTP",
+        "otpTitle": "Enter OTP",
+        "otpSubtitle": "Enter the 6-digit OTP sent to {{phone}}",
+        "otpLabel": "OTP Code",
+        "otpPlaceholder": "6-digit OTP",
+        "mockOtpHint": "Test OTP: {{otp}}",
+        "verifyOtp": "Verify & Continue",
+        "resendOtp": "Resend OTP",
+        "resendIn": "Resend available in {{seconds}}s",
+        "changePhone": "Change number"
+    },
+    "profileSetup": {
+        "title": "Complete Your Profile",
+        "subtitle": "Set up your village and agricultural year",
+        "nameLabel": "Full Name *",
+        "namePlaceholder": "e.g. Rameshbhai Patel",
+        "pincodeLabel": "Pincode (Optional)",
+        "pincodePlaceholder": "6-digit pincode",
+        "pincodeLookupSuccess": "Address filled from pincode",
+        "pincodeLookupFailed": "Pincode not found — enter address manually",
+        "villagesFoundCount": "Villages found ({{count}}) — tap to select or type below:",
+        "showAllVillages": "Show all {{count}} villages",
+        "showLessVillages": "Show fewer",
+        "villageLabel": "Village / Town",
+        "villagePlaceholder": "Village name",
+        "talukaLabel": "Taluka",
+        "talukaPlaceholder": "Taluka name",
+        "districtLabel": "District",
+        "districtPlaceholder": "District name",
+        "stateLabel": "State",
+        "statePlaceholder": "e.g. Gujarat",
+        "farmYearSectionTitle": "First Farm Year (Optional)",
+        "farmYearHint": "Select year to start tracking accounts (starts May 1)",
+        "farmYearLabel": "Select Farm Year",
+        "currentYearTag": "Current Year",
+        "createYearToggle": "Create this farm year",
+        "saveAndStart": "Save & Start"
+    },
+    "validation": {
+        "phoneInvalid": "Please enter a valid 10-digit mobile number",
+        "otpInvalid": "Please enter a valid 6-digit OTP",
+        "nameRequired": "Please enter your full name",
+        "pincodeInvalid": "Pincode must be 6 digits",
+        "farmYearRequired": "Please enter farm year label (e.g. 2026-27)"
+    },
+    "home": {
+        "goodMorning": "Good Morning 👋",
+        "goodAfternoon": "Good Afternoon ☀️",
+        "goodEvening": "Good Evening 🌾",
+        "greeting": "Namaste, {{name}}",
+        "farmerDefaultName": "Farmer",
+        "activeYear": "Year: {{label}}",
+        "noFarmYear": "No year selected",
+        "otherModulesTitle": "Other Accounts",
+        "modules": {
+            "farmingTitle": "Farm Ledger",
+            "farmingDesc": "Crops, expenses, purchase, sales, income, partners & labour",
+            "equipmentTitle": "Equipment Rent",
+            "dairyTitle": "Livestock & Dairy",
+            "mandiTitle": "Mandi Rates",
+            "marketplaceTitle": "Agri Market"
+        }
+    },
+    "tabs": {
+        "home": "Home",
+        "farming": "Farming",
+        "reports": "Reports",
+        "profile": "Profile"
+    },
+    "placeholders": {
+        "farmingTitle": "Farm Ledger (Phase 2 & 3)",
+        "farmingSubtitle": "Farms, partners, crops, and contacts will appear here.",
+        "addTitle": "Quick Entry (Phase 4)",
+        "addSubtitle": "Add expenses, income, labour, and payments here.",
+        "reportsTitle": "Reports & Settlement (Phase 5)",
+        "reportsSubtitle": "Farm, crop, and partner-wise net profit reports will appear here.",
+        "setupFirstYear": "Start First Farm Year",
+        "activeYearSelected": "Active Year"
+    },
+    "profile": {
+        "title": "My Profile",
+        "phone": "Mobile",
+        "location": "Address",
+        "notSet": "Not set",
+        "farmYearsTitle": "Farm Years",
+        "createSuggestedYear": "Start New Year ({{label}})",
+        "currentBadge": "Current"
+    }
+}

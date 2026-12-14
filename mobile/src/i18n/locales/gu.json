@@ -1,0 +1,113 @@
+{
+    "common": {
+        "appName": "ખેડૂત ખાતા",
+        "appTagline": "તમારા ખેતરનો સરળ અને સચોટ હિસાબ",
+        "continue": "આગળ વધો",
+        "save": "સાચવો",
+        "cancel": "રદ કરો",
+        "skip": "અત્યારે છોડો",
+        "loading": "રાહ જુઓ...",
+        "open": "ખોલો",
+        "comingSoon": "જલ્દી આવશે",
+        "changeLanguage": "ભાષા બદલો",
+        "logout": "લોગ આઉટ",
+        "logoutConfirm": "શું તમે લોગ આઉટ કરવા માંગો છો?",
+        "yes": "હા",
+        "no": "ના",
+        "error": "ભૂલ",
+        "success": "સફળ"
+    },
+    "auth": {
+        "loginTitle": "ખેડૂત ખાતામાં સ્વાગત છે",
+        "loginSubtitle": "તમારો મોબાઈલ નંબર નાખીને લોગિન કરો",
+        "phoneLabel": "મોબાઈલ નંબર",
+        "phonePlaceholder": "10 અંકનો મોબાઈલ નંબર",
+        "sendOtp": "OTP મોકલો",
+        "otpTitle": "OTP દાખલ કરો",
+        "otpSubtitle": "{{phone}} પર મોકલેલ 6 અંકનો OTP નાખો",
+        "otpLabel": "OTP કોડ",
+        "otpPlaceholder": "6 અંકનો OTP",
+        "mockOtpHint": "ટેસ્ટ OTP: {{otp}}",
+        "verifyOtp": "ચકાસો અને આગળ વધો",
+        "resendOtp": "ફરી OTP મોકલો",
+        "resendIn": "{{seconds}} સેકન્ડમાં ફરી મોકલી શકાશે",
+        "changePhone": "નંબર બદલો"
+    },
+    "profileSetup": {
+        "title": "તમારી માહિતી પૂરી કરો",
+        "subtitle": "ગામ અને ખેતી વર્ષ મુજબ ખાતા ગોઠવવા માટે",
+        "nameLabel": "તમારું પૂરું નામ *",
+        "namePlaceholder": "દા.ત. રમેશભાઈ પટેલ",
+        "pincodeLabel": "પિનકોડ (વૈકલ્પિક)",
+        "pincodePlaceholder": "6 અંકનો પિનકોડ",
+        "pincodeLookupSuccess": "પિનકોડ પરથી સરનામું મળી ગયું",
+        "pincodeLookupFailed": "પિનકોડ મળ્યો નથી — જાતે વિગત લખી શકો છો",
+        "villagesFoundCount": "મળેલા ગામ ({{count}}) — પસંદ કરો અથવા નીચે લખો:",
+        "showAllVillages": "બધા {{count}} ગામ જુઓ",
+        "showLessVillages": "ઓછા જુઓ",
+        "villageLabel": "ગામ / શહેર",
+        "villagePlaceholder": "ગામનું નામ",
+        "talukaLabel": "તાલુકો",
+        "talukaPlaceholder": "તાલુકાનું નામ",
+        "districtLabel": "જિલ્લો",
+        "districtPlaceholder": "જિલ્લાનું નામ",
+        "stateLabel": "રાજ્ય",
+        "statePlaceholder": "દા.ત. Gujarat",
+        "farmYearSectionTitle": "પ્રથમ ખેતી વર્ષ (વૈકલ્પિક)",
+        "farmYearHint": "હિસાબ શરૂ કરવા માટે વર્ષ પસંદ કરો (અક્ષય તૃતીયા / 1 મે થી)",
+        "farmYearLabel": "ખેતી વર્ષ પસંદ કરો",
+        "currentYearTag": "ચાલુ વર્ષ",
+        "createYearToggle": "આ વર્ષ સાચવો",
+        "saveAndStart": "સાચવો અને શરૂ કરો"
+    },
+    "validation": {
+        "phoneInvalid": "કૃપા કરીને 10 અંકનો સાચો મોબાઈલ નંબર નાખો",
+        "otpInvalid": "કૃપા કરીને 6 અંકનો OTP નાખો",
+        "nameRequired": "કૃપા કરીને તમારું નામ લખો",
+        "pincodeInvalid": "પિનકોડ 6 અંકનો હોવો જોઈએ",
+        "farmYearRequired": "ખેતી વર્ષનું નામ લખો (દા.ત. 2026-27)"
+    },
+    "home": {
+        "goodMorning": "શુભ સવાર 👋",
+        "goodAfternoon": "શુભ બપોર ☀️",
+        "goodEvening": "શુભ સાંજ 🌾",
+        "greeting": "નમસ્તે, {{name}}",
+        "farmerDefaultName": "ખેડૂત મિત્ર",
+        "activeYear": "વર્ષ: {{label}}",
+        "noFarmYear": "કોઈ વર્ષ પસંદ નથી",
+        "otherModulesTitle": "અન્ય ખાતા",
+        "modules": {
+            "farmingTitle": "ખેતી ખાતા",
+            "farmingDesc": "પાક, ખર્ચ, ખરીદી, વેચાણ, આવક, ભાગીદાર અને મજૂરનો હિસાબ",
+            "equipmentTitle": "સાધન ભાડું",
+            "dairyTitle": "પશુપાલન",
+            "mandiTitle": "બજાર ભાવ",
+            "marketplaceTitle": "ખેતીબજાર"
+        }
+    },
+    "tabs": {
+        "home": "હોમ",
+        "farming": "ખેતી",
+        "reports": "રિપોર્ટ",
+        "profile": "મારું"
+    },
+    "placeholders": {
+        "farmingTitle": "ખેતી ખાતા (Phase 2 & 3)",
+        "farmingSubtitle": "જમીન, ભાગીદારી, પાક અને સંપર્ક યાદી અહીં ઉમેરાશે.",
+        "addTitle": "ઝડપી એન્ટ્રી (Phase 4)",
+        "addSubtitle": "ખર્ચ, આવક, મજૂરી અને ચુકવણી અહીંથી સીધી ઉમેરી શકાશે.",
+        "reportsTitle": "હિસાબ અને રિપોર્ટ (Phase 5)",
+        "reportsSubtitle": "જમીન, પાક અને ભાગીદાર મુજબ ચોખ્ખો નફો અહીં દેખાશે.",
+        "setupFirstYear": "પ્રથમ ખેતી વર્ષ શરૂ કરો",
+        "activeYearSelected": "ચાલુ વર્ષ"
+    },
+    "profile": {
+        "title": "મારી પ્રોફાઈલ",
+        "phone": "મોબાઈલ",
+        "location": "સરનામું",
+        "notSet": "માહિતી ઉમેરી નથી",
+        "farmYearsTitle": "ખેતી વર્ષ",
+        "createSuggestedYear": "નવું વર્ષ શરૂ કરો ({{label}})",
+        "currentBadge": "ચાલુ"
+    }
+}

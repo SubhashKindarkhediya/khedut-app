@@ -1,0 +1,113 @@
+{
+    "common": {
+        "appName": "किसान खाता",
+        "appTagline": "आपकी खेती का सरल और सटीक हिसाब",
+        "continue": "आगे बढ़ें",
+        "save": "सेव करें",
+        "cancel": "रद्द करें",
+        "skip": "अभी छोड़ें",
+        "loading": "प्रतीक्षा करें...",
+        "open": "खोलें",
+        "comingSoon": "जल्द आएगा",
+        "changeLanguage": "भाषा बदलें",
+        "logout": "लॉग आउट",
+        "logoutConfirm": "क्या आप लॉग आउट करना चाहते हैं?",
+        "yes": "हाँ",
+        "no": "नहीं",
+        "error": "त्रुटि",
+        "success": "सफल"
+    },
+    "auth": {
+        "loginTitle": "किसान खाता में स्वागत है",
+        "loginSubtitle": "अपना मोबाइल नंबर डालकर लॉगिन करें",
+        "phoneLabel": "मोबाइल नंबर",
+        "phonePlaceholder": "10 अंकों का मोबाइल नंबर",
+        "sendOtp": "OTP भेजें",
+        "otpTitle": "OTP दर्ज करें",
+        "otpSubtitle": "{{phone}} पर भेजा गया 6 अंकों का OTP दर्ज करें",
+        "otpLabel": "OTP कोड",
+        "otpPlaceholder": "6 अंकों का OTP",
+        "mockOtpHint": "टेस्ट OTP: {{otp}}",
+        "verifyOtp": "सत्यापित करें और आगे बढ़ें",
+        "resendOtp": "OTP फिर से भेजें",
+        "resendIn": "{{seconds}} सेकंड में फिर भेज सकते हैं",
+        "changePhone": "नंबर बदलें"
+    },
+    "profileSetup": {
+        "title": "अपनी जानकारी पूरी करें",
+        "subtitle": "गाँव और कृषि वर्ष के हिसाब से खाता सेट करने के लिए",
+        "nameLabel": "आपका पूरा नाम *",
+        "namePlaceholder": "उदा. रमेशभाई पटेल",
+        "pincodeLabel": "पिनकोड (वैकल्पिक)",
+        "pincodePlaceholder": "6 अंकों का पिनकोड",
+        "pincodeLookupSuccess": "पिनकोड से पता मिल गया",
+        "pincodeLookupFailed": "पिनकोड नहीं मिला — आप विवरण स्वयं भर सकते हैं",
+        "villagesFoundCount": "मिले गाँव ({{count}}) — चुनें या नीचे लिखें:",
+        "showAllVillages": "सभी {{count}} गाँव देखें",
+        "showLessVillages": "कम दिखाएं",
+        "villageLabel": "गाँव / शहर",
+        "villagePlaceholder": "गाँव का नाम",
+        "talukaLabel": "तहसील / तालुका",
+        "talukaPlaceholder": "तालुका का नाम",
+        "districtLabel": "जिला",
+        "districtPlaceholder": "जिले का नाम",
+        "stateLabel": "राज्य",
+        "statePlaceholder": "उदा. Gujarat",
+        "farmYearSectionTitle": "पहला कृषि वर्ष (वैकल्पिक)",
+        "farmYearHint": "हिसाब शुरू करने के लिए वर्ष चुनें (1 मई से)",
+        "farmYearLabel": "कृषि वर्ष चुनें",
+        "currentYearTag": "चालू वर्ष",
+        "createYearToggle": "यह वर्ष सेव करें",
+        "saveAndStart": "सेव करें और शुरू करें"
+    },
+    "validation": {
+        "phoneInvalid": "कृपया 10 अंकों का सही मोबाइल नंबर दर्ज करें",
+        "otpInvalid": "कृपया 6 अंकों का सही OTP दर्ज करें",
+        "nameRequired": "कृपया अपना नाम लिखें",
+        "pincodeInvalid": "पिनकोड 6 अंकों का होना चाहिए",
+        "farmYearRequired": "कृषि वर्ष लिखें (उदा. 2026-27)"
+    },
+    "home": {
+        "goodMorning": "सुप्रभात 👋",
+        "goodAfternoon": "नमस्ते ☀️",
+        "goodEvening": "शुभ संध्या 🌾",
+        "greeting": "नमस्ते, {{name}}",
+        "farmerDefaultName": "किसान मित्र",
+        "activeYear": "वर्ष: {{label}}",
+        "noFarmYear": "कोई वर्ष चयनित नहीं",
+        "otherModulesTitle": "अन्य खाते",
+        "modules": {
+            "farmingTitle": "खेती खाता",
+            "farmingDesc": "फसल, खर्च, खरीद, बिक्री, आय, साझेदार और मजदूरी का हिसाब",
+            "equipmentTitle": "साधन किराया",
+            "dairyTitle": "पशुपालन",
+            "mandiTitle": "मंडी भाव",
+            "marketplaceTitle": "खेतीबाज़ार"
+        }
+    },
+    "tabs": {
+        "home": "होम",
+        "farming": "खेती",
+        "reports": "रिपोर्ट",
+        "profile": "प्रोफाइल"
+    },
+    "placeholders": {
+        "farmingTitle": "खेती खाता (Phase 2 & 3)",
+        "farmingSubtitle": "जमीन, साझेदारी, फसल और संपर्क सूची यहाँ जुड़ेगी।",
+        "addTitle": "त्वरित एंट्री (Phase 4)",
+        "addSubtitle": "खर्च, आय, मजदूरी और भुगतान यहाँ से सीधे जोड़ें।",
+        "reportsTitle": "हिसाब और रिपोर्ट (Phase 5)",
+        "reportsSubtitle": "जमीन, फसल और साझेदार के अनुसार शुद्ध लाभ यहाँ दिखेगा।",
+        "setupFirstYear": "पहला कृषि वर्ष शुरू करें",
+        "activeYearSelected": "चालू वर्ष"
+    },
+    "profile": {
+        "title": "मेरी प्रोफाइल",
+        "phone": "मोबाइल",
+        "location": "पता",
+        "notSet": "जानकारी उपलब्ध नहीं",
+        "farmYearsTitle": "कृषि वर्ष",
+        "createSuggestedYear": "नया वर्ष शुरू करें ({{label}})",
+        "currentBadge": "चालू"
+    }
+}
