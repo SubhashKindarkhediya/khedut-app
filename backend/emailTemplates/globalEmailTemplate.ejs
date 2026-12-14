@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= typeof subject !== 'undefined' ? subject : 'Notification' %></title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #f4f6f8;
+            color: #333333;
+            margin: 0;
+            padding: 24px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 8px;
+            padding: 24px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+        .header {
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+        }
+        .footer {
+            border-top: 1px solid #e5e7eb;
+            padding-top: 12px;
+            margin-top: 24px;
+            font-size: 12px;
+            color: #6b7280;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2><%= typeof appName !== 'undefined' ? appName : 'Khedut App' %></h2>
+        </div>
+        <div class="content">
+            <%- typeof body !== 'undefined' ? body : '' %>
+        </div>
+        <div class="footer">
+            <p>&copy; <%= new Date().getFullYear() %> <%= typeof appName !== 'undefined' ? appName : 'Khedut App' %>. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>
+
