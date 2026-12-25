@@ -1,6 +1,6 @@
 import type { Optional } from "sequelize";
 import type { CONTACT_TYPE, ENTRY_SOURCE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_CATEGORY, EXPENSE_KIND, EXPENSE_SPLIT_MODE, ITEM_UNIT, PAYMENT_MODE } from "../constants/app";
-import type { IExpenseAllocationAttributes, IExpenseAttributes } from "../interfaces/expenseInterface";
+import type { IExpenseAllocationAttributes, IExpenseAttributes, IPartnerShareOverrideItem } from "../interfaces/expenseInterface";
 
 export type TExpenseCreationAttributes = Optional<
     IExpenseAttributes,
@@ -18,7 +18,9 @@ export type TExpenseCreationAttributes = Optional<
     | "source"
     | "refType"
     | "refId"
+    | "partnerShareOverrides"
     | "attachmentUrl"
+    | "attachmentUrls"
     | "notes"
     | "createdBy"
     | "updatedBy"
@@ -62,7 +64,9 @@ export type TExpenseCreatePayload = {
     paymentMode?: PAYMENT_MODE;
     paymentReferenceNo?: string | null;
     source?: ENTRY_SOURCE;
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     attachmentUrl?: string | null;
+    attachmentUrls?: string[] | null;
     notes?: string | null;
 };
 
@@ -88,6 +92,8 @@ export type TExpenseUpdatePayload = {
     unit?: ITEM_UNIT | null;
     rate?: number | null;
     totalAmount?: number;
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     attachmentUrl?: string | null;
+    attachmentUrls?: string[] | null;
     notes?: string | null;
 };

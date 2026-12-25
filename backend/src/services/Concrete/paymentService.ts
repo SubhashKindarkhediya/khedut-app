@@ -4,7 +4,7 @@ import { AUDIT_ACTION, AUDIT_ENTITY_TYPE, EXPENSE_REF_TYPE, HTTP_STATUS, PAYMENT
 import { ERROR_MESSAGES, PAYMENT_ERROR_MESSAGES } from "../../constants/errorMessages";
 import { ApiError } from "../../helpers/apiError";
 import { computePaymentStatus, fromPaise, toPaise } from "../../helpers/moneyHelper";
-import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder } from "../../helpers/utils";
+import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder, toIsoDateOnly } from "../../helpers/utils";
 import type { IPaymentAttributes } from "../../interfaces";
 import { sequelize } from "../../models/psql";
 import { Contact } from "../../models/psql/contactModel";
@@ -90,10 +90,10 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
         if (reqData.startDate !== undefined || reqData.endDate !== undefined) {
             const dateFilter: Record<symbol, string> = {};
             if (reqData.startDate) {
-                dateFilter[Op.gte] = String(reqData.startDate).slice(0, 10);
+                dateFilter[Op.gte] = toIsoDateOnly(reqData.startDate);
             }
             if (reqData.endDate) {
-                dateFilter[Op.lte] = String(reqData.endDate).slice(0, 10);
+                dateFilter[Op.lte] = toIsoDateOnly(reqData.endDate);
             }
             Object.assign(where, { paymentDate: dateFilter });
         }
@@ -336,7 +336,7 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
                     partnerContactId: resolvedPartnerContactId,
                     counterpartyContactId: target.counterpartyContactId,
                     amount: fromPaise(amountPaise),
-                    paymentDate: String(payload.paymentDate).slice(0, 10),
+                    paymentDate: toIsoDateOnly(payload.paymentDate),
                     paymentMode: payload.paymentMode ?? PAYMENT_MODE.CASH,
                     referenceNo: normalizeOptionalString(payload.referenceNo) ?? null,
                     notes: normalizeOptionalString(payload.notes) ?? null,
@@ -402,11 +402,20 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
 
             let resolvedPartnerContactId = existing.partnerContactId;
             if (payload.partnerContactId !== undefined) {
-                const partner = await this.contactService.findByPk(payload.partnerContactId, { transaction });
-                if (!partner || partner.userId !== existing.userId) {
-                    throw new ApiError(HTTP_STATUS.BAD_REQUEST, PAYMENT_ERROR_MESSAGES.INVALID_CONTACT);
+                const cleanPartnerId = normalizeOptionalString(payload.partnerContactId) ?? null;
+                if (cleanPartnerId) {
+                    const partner = await this.contactService.findByPk(cleanPartnerId, { transaction });
+                    if (!partner || partner.userId !== existing.userId) {
+                        throw new ApiError(HTTP_STATUS.BAD_REQUEST, PAYMENT_ERROR_MESSAGES.INVALID_CONTACT);
+                    }
+                    resolvedPartnerContactId = partner.id;
+                } else {
+                    const selfContact = await this.contactService.getOrCreateSelfContact(existing.userId, {
+                        actorUserId,
+                        transaction,
+                    });
+                    resolvedPartnerContactId = selfContact.id;
                 }
-                resolvedPartnerContactId = partner.id;
             }
 
             const [, rows] = await this.update(
@@ -414,7 +423,7 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
                 {
                     partnerContactId: resolvedPartnerContactId,
                     amount: fromPaise(newAmountPaise),
-                    ...(payload.paymentDate !== undefined ? { paymentDate: String(payload.paymentDate).slice(0, 10) } : {}),
+                    ...(payload.paymentDate !== undefined ? { paymentDate: toIsoDateOnly(payload.paymentDate) } : {}),
                     ...(payload.paymentMode !== undefined ? { paymentMode: payload.paymentMode } : {}),
                     ...(payload.referenceNo !== undefined ? { referenceNo: normalizeOptionalString(payload.referenceNo) ?? null } : {}),
                     ...(payload.notes !== undefined ? { notes: normalizeOptionalString(payload.notes) ?? null } : {}),

@@ -1,5 +1,6 @@
 import { type Includeable, Op, type WhereOptions } from "sequelize";
 import { injectable } from "tsyringe";
+import type { SEASON_TYPE } from "../../constants/app";
 import { normalizeToArray, parseSequelizeOrder } from "../../helpers/utils";
 import type { ICropAttributes } from "../../interfaces";
 import { Crop } from "../../models/psql/cropModel";
@@ -29,6 +30,12 @@ export class CropService extends SequelizeCommonService<Crop> implements ICropSe
                 attributes: ["id", "label", "isCurrent", "status"],
                 required: false,
             },
+            {
+                model: Crop,
+                as: "parentCrop",
+                attributes: ["id", "cropName", "cropCode"],
+                required: false,
+            },
         ];
     }
 
@@ -52,7 +59,17 @@ export class CropService extends SequelizeCommonService<Crop> implements ICropSe
         }
 
         if (reqData.seasonType !== undefined) {
-            Object.assign(where, { seasonType: { [Op.in]: normalizeToArray(reqData.seasonType) } });
+            const seasonFilters = normalizeToArray(reqData.seasonType).filter((item): item is SEASON_TYPE => Boolean(item));
+            if (seasonFilters.length > 0) {
+                Object.assign(where, {
+                    [Op.or]: [
+                        { seasonType: { [Op.in]: seasonFilters } },
+                        ...seasonFilters.map((season) => ({
+                            seasons: { [Op.contains]: [season] },
+                        })),
+                    ],
+                });
+            }
         }
 
         if (reqData.cropCode !== undefined) {

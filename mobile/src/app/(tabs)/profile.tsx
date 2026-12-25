@@ -34,6 +34,19 @@ export default function ProfileScreen() {
         },
     });
 
+    const makeCurrentMutation = useMutation({
+        mutationFn: async (yearId: string) => {
+            const updated = await farmYearService.setCurrent(yearId);
+            await loadFarmYears();
+            if (updated) {
+                await setActiveFarmYear(updated);
+            }
+        },
+        onError: (error) => {
+            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+        },
+    });
+
     const addressParts = [user?.village, user?.taluka, user?.district, user?.state].filter(Boolean);
     const formattedAddress = addressParts.length > 0 ? addressParts.join(", ") : t("profile.notSet");
 
@@ -102,7 +115,11 @@ export default function ProfileScreen() {
                                         <View style={styles.currentBadge}>
                                             <Text style={styles.currentBadgeText}>{t("profile.currentBadge")}</Text>
                                         </View>
-                                    ) : null}
+                                    ) : (
+                                        <Pressable onPress={() => makeCurrentMutation.mutate(fy.id)} disabled={makeCurrentMutation.isPending} style={styles.makeCurrentBtn} hitSlop={6}>
+                                            <Text style={styles.makeCurrentBtnText}>{t("farmYear.makeCurrentBtn")}</Text>
+                                        </Pressable>
+                                    )}
                                 </Pressable>
                             );
                         })}
@@ -214,6 +231,19 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.xs,
         fontWeight: "700",
         color: COLORS.textOnPrimary,
+    },
+    makeCurrentBtn: {
+        backgroundColor: COLORS.primaryTint,
+        borderWidth: 1,
+        borderColor: COLORS.primary,
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.sm + 2,
+        paddingVertical: 4,
+    },
+    makeCurrentBtnText: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: "700",
+        color: COLORS.primary,
     },
     createYearBtn: {
         marginTop: SPACING.xs,

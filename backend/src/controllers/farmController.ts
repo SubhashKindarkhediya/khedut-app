@@ -7,6 +7,15 @@ import { FARM_SUCCESS_MESSAGES } from "../constants/successMessages";
 import { ApiError } from "../helpers/apiError";
 import { isAdminUser, normalizeOptionalString, sendSuccessResponse } from "../helpers/utils";
 import type { IFarmAttributes } from "../interfaces";
+import { UserFarmMetaModel } from "../models/mongodb/userFarmMetaModel";
+import { Crop } from "../models/psql/cropModel";
+import { ExpenseAllocation } from "../models/psql/expenseAllocationModel";
+import { Expense } from "../models/psql/expenseModel";
+import { FarmYear } from "../models/psql/farmYearModel";
+import { IncomeAllocation } from "../models/psql/incomeAllocationModel";
+import { Income } from "../models/psql/incomeModel";
+import { LabourEntry } from "../models/psql/labourEntryModel";
+import { PartnerSettlement } from "../models/psql/settlementModel";
 import { FarmService } from "../services/Concrete/farmService";
 import { LocationService } from "../services/Concrete/locationService";
 import type { IFarmService } from "../services/Contracts/IFarmService";
@@ -68,14 +77,18 @@ export class FarmController {
 
     getAll = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const reqData = { ...req.params, ...req.query, ...req.body } as TFilterReqData<IFarmAttributes>;
+            const reqData = { ...req.params, ...req.query, ...req.body } as TFilterReqData<IFarmAttributes> & { excludeClosedForFarmYearId?: string };
 
             if (!isAdminUser(req)) {
                 reqData.userId = req.user?.id;
             }
 
-            const { where, options } = this.farmService.getFilter(reqData);
-            const records = await this.farmService.findAll(where, options);
+            const { excludeClosedForFarmYearId, ...filterData } = reqData;
+            const { where, options } = this.farmService.getFilter(filterData);
+            let records = await this.farmService.findAll(where, options);
+            if (excludeClosedForFarmYearId) {
+                records = records.filter((farm) => !Array.isArray(farm.closedFarmYearIds) || !farm.closedFarmYearIds.includes(excludeClosedForFarmYearId));
+            }
             sendSuccessResponse(res, HTTP_STATUS.OK, FARM_SUCCESS_MESSAGES.FETCHED, records);
         } catch (error) {
             next(error);
@@ -180,6 +193,39 @@ export class FarmController {
         }
     };
 
+    updateYearStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const { id, farmYearId, isClosed } = { ...req.params, ...req.query, ...req.body } as {
+                id: string;
+                farmYearId: string;
+                isClosed: boolean;
+            };
+
+            const existingRecord = await this.farmService.findByPk(id);
+            if (!existingRecord) {
+                throw new ApiError(HTTP_STATUS.NOT_FOUND, FARM_ERROR_MESSAGES.NOT_FOUND);
+            }
+
+            if (!isAdminUser(req) && existingRecord.userId !== req.user?.id) {
+                throw new ApiError(HTTP_STATUS.FORBIDDEN, FARM_ERROR_MESSAGES.FORBIDDEN);
+            }
+
+            const farmYear = await FarmYear.findByPk(farmYearId);
+            if (!farmYear || farmYear.userId !== existingRecord.userId) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, FARM_ERROR_MESSAGES.INVALID_FARM_YEAR);
+            }
+
+            const currentClosed = Array.isArray(existingRecord.closedFarmYearIds) ? existingRecord.closedFarmYearIds : [];
+            const nextClosed = isClosed ? Array.from(new Set([...currentClosed, farmYear.id])) : currentClosed.filter((yId) => yId !== farmYear.id);
+
+            const [, affectedRows] = await this.farmService.update({ id }, { closedFarmYearIds: nextClosed }, { userId: req.user?.id });
+
+            sendSuccessResponse(res, HTTP_STATUS.OK, FARM_SUCCESS_MESSAGES.YEAR_STATUS_UPDATED, affectedRows?.[0] ?? null);
+        } catch (error) {
+            next(error);
+        }
+    };
+
     delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const reqData = { ...req.params, ...req.query, ...req.body } as { id: string };
@@ -191,6 +237,21 @@ export class FarmController {
 
             if (!isAdminUser(req) && existingRecord.userId !== req.user?.id) {
                 throw new ApiError(HTTP_STATUS.FORBIDDEN, FARM_ERROR_MESSAGES.FORBIDDEN);
+            }
+
+            const [cropRef, expenseRef, expenseAllocRef, incomeRef, incomeAllocRef, labourRef, settlementRef, metaRef] = await Promise.all([
+                Crop.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                Expense.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                ExpenseAllocation.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                Income.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                IncomeAllocation.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                LabourEntry.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                PartnerSettlement.findOne({ where: { farmId: reqData.id }, attributes: ["id"] }),
+                UserFarmMetaModel.findOne({ farmId: reqData.id }).select("_id").lean(),
+            ]);
+
+            if (cropRef || expenseRef || expenseAllocRef || incomeRef || incomeAllocRef || labourRef || settlementRef || metaRef) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, FARM_ERROR_MESSAGES.HAS_LINKED_RECORDS);
             }
 
             const deletedCount = await this.farmService.delete(

@@ -56,6 +56,7 @@ export const FARM_SUCCESS_MESSAGES = {
     FETCHED: "Farms fetched successfully",
     FETCHED_SINGLE: "Farm fetched successfully",
     UPDATED: "Farm updated successfully",
+    YEAR_STATUS_UPDATED: "Farm year visibility updated successfully",
     DELETED: "Farm deleted successfully",
 } as const;
 
@@ -75,6 +76,7 @@ export const USER_FARM_META_SUCCESS_MESSAGES = {
     UPDATED: "Farm meta updated successfully",
     STATUS_UPDATED: "Farm meta status updated successfully",
     TRANSFERRED: "Farm meta records transferred successfully",
+    CARRIED_FORWARD: "Farm year setup completed successfully",
     DELETED: "Farm meta deleted successfully",
 } as const;
 

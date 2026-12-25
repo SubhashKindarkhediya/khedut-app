@@ -56,8 +56,8 @@ export const useAppStore = create<IAppState>((set, get) => ({
         set({ isLoadingFarmYears: true });
         try {
             const years = await farmYearService.getAll();
-            const storedId = await appStorage.getItem(STORAGE_KEYS.ACTIVE_FARM_YEAR_ID);
-            const active = (storedId && years.find((y) => y.id === storedId)) || years.find((y) => y.isCurrent) || years[0] || null;
+            const currentInMemory = get().activeFarmYear;
+            const active = (currentInMemory && years.find((y) => y.id === currentInMemory.id)) || years.find((y) => y.isCurrent) || years[0] || null;
             set({ farmYears: years, activeFarmYear: active });
         } finally {
             set({ isLoadingFarmYears: false });

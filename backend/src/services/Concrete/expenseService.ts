@@ -3,9 +3,9 @@ import { delay, inject, injectable } from "tsyringe";
 import { AUDIT_ACTION, AUDIT_ENTITY_TYPE, CONTACT_TYPE, ENTRY_SOURCE, EXPENSE_KIND, EXPENSE_SPLIT_MODE, HTTP_STATUS, PAYMENT_DIRECTION, PAYMENT_MODE, PAYMENT_TARGET_TYPE } from "../../constants/app";
 import { ERROR_MESSAGES, EXPENSE_ERROR_MESSAGES } from "../../constants/errorMessages";
 import { ApiError } from "../../helpers/apiError";
-import { computeExactTotalPaise, resolveCropAllocationPlan } from "../../helpers/cropAllocationHelper";
+import { computeExactTotalPaise, resolveCropAllocationPlan, validatePartnerShareOverrides } from "../../helpers/cropAllocationHelper";
 import { computePaymentStatus, fromPaise, toPaise } from "../../helpers/moneyHelper";
-import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder } from "../../helpers/utils";
+import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder, resolveAttachmentFields, toIsoDateOnly } from "../../helpers/utils";
 import type { IExpenseAttributes } from "../../interfaces";
 import { sequelize } from "../../models/psql";
 import { Contact } from "../../models/psql/contactModel";
@@ -129,10 +129,10 @@ export class ExpenseService extends SequelizeCommonService<Expense> implements I
         if (reqData.startDate !== undefined || reqData.endDate !== undefined) {
             const dateFilter: Record<symbol, string> = {};
             if (reqData.startDate) {
-                dateFilter[Op.gte] = String(reqData.startDate).slice(0, 10);
+                dateFilter[Op.gte] = toIsoDateOnly(reqData.startDate);
             }
             if (reqData.endDate) {
-                dateFilter[Op.lte] = String(reqData.endDate).slice(0, 10);
+                dateFilter[Op.lte] = toIsoDateOnly(reqData.endDate);
             }
             Object.assign(where, { expenseDate: dateFilter });
         }
@@ -205,12 +205,25 @@ export class ExpenseService extends SequelizeCommonService<Expense> implements I
                 transaction,
             });
 
+            const validatedShareOverrides =
+                payload.partnerShareOverrides !== undefined
+                    ? await validatePartnerShareOverrides({
+                          overrides: payload.partnerShareOverrides,
+                          ownerUserId: targetOwnerUserId,
+                          invalidContactMsg: EXPENSE_ERROR_MESSAGES.INVALID_CONTACT,
+                          sumMismatchMsg: EXPENSE_ERROR_MESSAGES.SHARE_OVERRIDES_MUST_TOTAL_100,
+                          transaction,
+                      })
+                    : null;
+
+            const attachments = resolveAttachmentFields(payload.attachmentUrls, payload.attachmentUrl);
+
             const expense = await this.create(
                 {
                     userId: targetOwnerUserId,
                     farmYearId: plan.farmYearId,
                     farmId: plan.farmId,
-                    expenseDate: String(payload.expenseDate).slice(0, 10),
+                    expenseDate: toIsoDateOnly(payload.expenseDate),
                     kind: payload.kind,
                     category: payload.category,
                     allocationScope: plan.allocationScope,
@@ -225,7 +238,9 @@ export class ExpenseService extends SequelizeCommonService<Expense> implements I
                     pendingAmount: fromPaise(totalPaise),
                     paymentStatus: computePaymentStatus(totalPaise, 0),
                     source: payload.source ?? ENTRY_SOURCE.MANUAL,
-                    attachmentUrl: normalizeOptionalString(payload.attachmentUrl) ?? null,
+                    partnerShareOverrides: validatedShareOverrides,
+                    attachmentUrl: attachments?.attachmentUrl ?? null,
+                    attachmentUrls: attachments?.attachmentUrls ?? [],
                     notes: normalizeOptionalString(payload.notes) ?? null,
                 },
                 { transaction, userId: actorUserId },
@@ -256,7 +271,7 @@ export class ExpenseService extends SequelizeCommonService<Expense> implements I
                         direction: PAYMENT_DIRECTION.OUT,
                         partnerContactId: payload.paidByContactId,
                         amount: fromPaise(paidPaise),
-                        paymentDate: String(payload.expenseDate).slice(0, 10),
+                        paymentDate: toIsoDateOnly(payload.expenseDate),
                         paymentMode: payload.paymentMode ?? PAYMENT_MODE.CASH,
                         referenceNo: payload.paymentReferenceNo,
                     },
@@ -416,12 +431,23 @@ export class ExpenseService extends SequelizeCommonService<Expense> implements I
                 }
             }
 
+            const nextPartnerShareOverrides =
+                payload.partnerShareOverrides !== undefined
+                    ? await validatePartnerShareOverrides({
+                          overrides: payload.partnerShareOverrides,
+                          ownerUserId: existing.userId,
+                          invalidContactMsg: EXPENSE_ERROR_MESSAGES.INVALID_CONTACT,
+                          sumMismatchMsg: EXPENSE_ERROR_MESSAGES.SHARE_OVERRIDES_MUST_TOTAL_100,
+                          transaction,
+                      })
+                    : undefined;
+
             await this.update(
                 { id: existing.id },
                 {
                     farmYearId: nextFarmYearId,
                     farmId: nextFarmId,
-                    ...(payload.expenseDate !== undefined ? { expenseDate: String(payload.expenseDate).slice(0, 10) } : {}),
+                    ...(payload.expenseDate !== undefined ? { expenseDate: toIsoDateOnly(payload.expenseDate) } : {}),
                     kind: nextKind,
                     ...(payload.category !== undefined ? { category: payload.category } : {}),
                     allocationScope: nextScope,
@@ -435,7 +461,8 @@ export class ExpenseService extends SequelizeCommonService<Expense> implements I
                     paidAmount: fromPaise(actualPaidPaise),
                     pendingAmount: fromPaise(newPendingPaise),
                     paymentStatus: computePaymentStatus(newTotalPaise, actualPaidPaise),
-                    ...(payload.attachmentUrl !== undefined ? { attachmentUrl: normalizeOptionalString(payload.attachmentUrl) ?? null } : {}),
+                    ...(nextPartnerShareOverrides !== undefined ? { partnerShareOverrides: nextPartnerShareOverrides } : {}),
+                    ...(resolveAttachmentFields(payload.attachmentUrls, payload.attachmentUrl) ?? {}),
                     ...(payload.notes !== undefined ? { notes: normalizeOptionalString(payload.notes) ?? null } : {}),
                 },
                 { transaction, userId: actorUserId },

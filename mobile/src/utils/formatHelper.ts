@@ -12,3 +12,14 @@ export const formatRupees = (amount: number | string | null | undefined): string
         maximumFractionDigits: numeric % 1 === 0 ? 0 : 2,
     }).format(numeric);
 };
+
+/**
+ * Sanitizes decimal number input by preserving a single decimal point
+ * and stripping redundant leading zeros (e.g. "050" -> "50", "0.5" -> "0.5").
+ */
+export const sanitizeDecimalInput = (text: string): string => {
+    const cleaned = text.replace(/[^0-9.]/g, "");
+    const parts = cleaned.split(".");
+    const singleDot = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : cleaned;
+    return singleDot.replace(/^0+(?=\d)/, "");
+};

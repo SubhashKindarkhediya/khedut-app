@@ -52,12 +52,15 @@ export const CONTACT_ERROR_MESSAGES = {
     SELF_CONTACT_ALREADY_EXISTS: "Self contact already exists for this user",
     CANNOT_DELETE_SELF: "Self contact cannot be deleted",
     FORBIDDEN: "You do not have permission to access this contact",
+    HAS_LINKED_RECORDS: "This contact has existing transactions or farm links; archive it instead of deleting",
 } as const;
 
 export const FARM_ERROR_MESSAGES = {
     NOT_FOUND: "Farm not found",
     ALREADY_EXISTS: "Farm with this name already exists",
     FORBIDDEN: "You do not have permission to access this farm",
+    INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
+    HAS_LINKED_RECORDS: "This farm has existing crops, expenses, incomes, labour, or partner records; close it for the farm year instead of deleting",
 } as const;
 
 export const CROP_ERROR_MESSAGES = {
@@ -65,6 +68,8 @@ export const CROP_ERROR_MESSAGES = {
     FORBIDDEN: "You do not have permission to access this crop",
     INVALID_FARM: "Selected farm not found or does not belong to you",
     INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
+    INVALID_PARENT_CROP: "Selected main crop was not found on this farm",
+    SEASON_REQUIRED: "At least one season must be selected",
 } as const;
 
 export const USER_FARM_META_ERROR_MESSAGES = {
@@ -79,6 +84,10 @@ export const USER_FARM_META_ERROR_MESSAGES = {
     INVALID_TRANSFER_TARGET: "Target farm or farm year must be different from source for transfer",
     NOTHING_TO_TRANSFER: "No active or accepted meta records found to transfer",
     CONTACT_OR_SELF_REQUIRED: "Either contactId/contactName or isSelfMeta is required",
+    SHARE_TOTAL_EXCEEDS_100: "Combined partner share percentage cannot exceed 100%",
+    INVALID_AREA_ALLOCATION: "Allocated area must be greater than 0 and cannot exceed total farm area",
+    AREA_EXCEEDS_FARM_TOTAL: "Total leased or exclusively allocated area cannot exceed total farm area",
+    INVALID_CROP: "One or more selected crops were not found on this farm",
 } as const;
 
 export const AUDIT_LOG_ERROR_MESSAGES = {
@@ -102,6 +111,7 @@ export const EXPENSE_ERROR_MESSAGES = {
     SHOP_REQUIRED_FOR_CREDIT: "Shop contact is required for credit or partially paid purchase expenses",
     INVALID_CONTACT: "Selected contact not found or does not belong to you",
     SYSTEM_MANAGED_IMMUTABLE: "System-managed expenses created by labour or lease must be edited or deleted from their source module",
+    SHARE_OVERRIDES_MUST_TOTAL_100: "Partner share overrides on an expense must total 100%",
 } as const;
 
 export const PAYMENT_ERROR_MESSAGES = {
@@ -129,6 +139,7 @@ export const INCOME_ERROR_MESSAGES = {
     TOTAL_BELOW_RECEIVED: "Total amount cannot be reduced below the already received amount",
     BUYER_REQUIRED_FOR_CREDIT: "Buyer contact is required for credit or partially received crop sale incomes",
     INVALID_CONTACT: "Selected buyer contact not found or does not belong to you",
+    SHARE_OVERRIDES_MUST_TOTAL_100: "Partner share overrides on an income must total 100%",
 } as const;
 
 export const LABOUR_ERROR_MESSAGES = {
@@ -146,6 +157,7 @@ export const LABOUR_ERROR_MESSAGES = {
     TOTAL_BELOW_PAID: "Total amount cannot be reduced below the already paid amount",
     WORKER_REQUIRED_FOR_CREDIT: "Worker or mukadam contact is required when wages are unpaid or partially paid",
     INVALID_CONTACT: "Selected worker contact not found or does not belong to you",
+    SHARE_OVERRIDES_MUST_TOTAL_100: "Partner share overrides on a labour entry must total 100%",
 } as const;
 
 export const SETTLEMENT_ERROR_MESSAGES = {

@@ -9,6 +9,11 @@ const allocationInputItemSchema = Joi.object({
     allocatedAmount: Joi.number().positive().precision(2).optional(),
 });
 
+const partnerShareOverrideItemSchema = Joi.object({
+    contactId: uuidValidator(true),
+    sharePct: Joi.number().min(0).max(100).precision(2).required(),
+});
+
 const labourBaseSchema = Joi.object<
     TLabourCreatePayload & {
         id?: string;
@@ -27,8 +32,10 @@ const labourBaseSchema = Joi.object<
     workDate: Joi.date().iso().optional(),
     workTitle: Joi.string().trim().min(1).max(160).optional(),
     wageType: enumFieldAlternatives(WAGE_TYPE),
-    workerCount: Joi.number().integer().min(1).max(5000).optional(),
-    days: Joi.number().positive().precision(2).allow(null).optional(),
+    workerCount: Joi.number().integer().min(0).max(5000).optional(),
+    days: Joi.number().min(0).precision(2).allow(null).optional(),
+    halfDayWorkerCount: Joi.number().integer().min(0).max(5000).optional(),
+    halfDayCount: Joi.number().min(0).precision(2).allow(null).optional(),
     rate: Joi.number().min(0).precision(2).allow(null).optional(),
     totalAmount: Joi.number().positive().precision(2).optional(),
     allocationScope: enumFieldAlternatives(EXPENSE_ALLOCATION_SCOPE),
@@ -46,6 +53,7 @@ const labourBaseSchema = Joi.object<
     paymentMode: enumFieldAlternatives(PAYMENT_MODE),
     paymentReferenceNo: Joi.string().trim().max(120).allow("", null).optional(),
     paymentStatus: enumFieldAlternatives(PAYMENT_STATUS),
+    partnerShareOverrides: Joi.array().items(partnerShareOverrideItemSchema).min(1).allow(null).optional(),
     notes: Joi.string().trim().max(1000).allow("", null).optional(),
     startDate: Joi.date().iso().optional(),
     endDate: Joi.date().iso().optional(),
@@ -69,7 +77,8 @@ class LabourValidator extends BaseCrudValidator<
                 forbidden: ["id", "cropId", "paymentStatus", "startDate", "endDate", "includeDetails"],
                 customFields: {
                     wageType: enumFieldAlternatives(WAGE_TYPE).default(WAGE_TYPE.DAILY),
-                    workerCount: Joi.number().integer().min(1).max(5000).default(1),
+                    workerCount: Joi.number().integer().min(0).max(5000).default(1),
+                    halfDayWorkerCount: Joi.number().integer().min(0).max(5000).default(0),
                     paidAmount: Joi.number().min(0).precision(2).default(0),
                     paymentMode: enumFieldAlternatives(PAYMENT_MODE).default(PAYMENT_MODE.CASH),
                 },

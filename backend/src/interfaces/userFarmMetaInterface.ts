@@ -43,6 +43,9 @@ export interface IUserFarmMetaAttributes extends commonAttributes {
     isActive: COMMON_STATUS;
     expenseSharePct: number;
     incomeSharePct: number;
+    categoryExpenseShares?: Record<string, number>;
+    allocatedAreaValue?: number | null;
+    cropIds?: string[];
     joiningDate?: Date | null;
     endDate?: Date | null;
     rejectedDate?: Date | null;

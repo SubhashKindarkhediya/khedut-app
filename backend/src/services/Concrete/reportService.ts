@@ -88,7 +88,11 @@ export class ReportService implements IReportService {
                     userId: ctx.ownerUserId,
                     ...(yearId ? { farmYearId: yearId } : {}),
                     ...(ctx.farmId ? { farmId: ctx.farmId } : {}),
-                    ...(ctx.seasonType ? { seasonType: ctx.seasonType } : {}),
+                    ...(ctx.seasonType
+                        ? {
+                              [Op.or]: [{ seasonType: ctx.seasonType }, { seasons: { [Op.contains]: [ctx.seasonType] } }],
+                          }
+                        : {}),
                     ...(ctx.cropId ? { id: ctx.cropId } : {}),
                 },
             }),
@@ -225,7 +229,11 @@ export class ReportService implements IReportService {
                 userId: ctx.ownerUserId,
                 ...(yearId ? { farmYearId: yearId } : {}),
                 ...(ctx.farmId ? { farmId: ctx.farmId } : {}),
-                ...(ctx.seasonType ? { seasonType: ctx.seasonType } : {}),
+                ...(ctx.seasonType
+                    ? {
+                          [Op.or]: [{ seasonType: ctx.seasonType }, { seasons: { [Op.contains]: [ctx.seasonType] } }],
+                      }
+                    : {}),
                 ...(ctx.cropId ? { id: ctx.cropId } : {}),
             },
             include: [{ model: Farm, as: "farm", attributes: ["id", "name", "landType"] }],
@@ -490,30 +498,43 @@ export class ReportService implements IReportService {
         const [pendingExpenses, pendingIncomes] = await Promise.all([
             Expense.findAll({
                 where: baseFilter,
-                include: [{ model: Contact, as: "contact", attributes: ["id", "name", "phone", "contactType"], required: false }],
+                include: [
+                    { model: Contact, as: "contact", attributes: ["id", "name", "phone", "contactType"], required: false },
+                    ...(ctx.farmId ? [{ model: ExpenseAllocation, as: "allocations", attributes: ["farmId"], required: false }] : []),
+                ],
                 order: [["expenseDate", "ASC"]],
             }),
             Income.findAll({
                 where: baseFilter,
-                include: [{ model: Contact, as: "contact", attributes: ["id", "name", "phone", "contactType"], required: false }],
+                include: [
+                    { model: Contact, as: "contact", attributes: ["id", "name", "phone", "contactType"], required: false },
+                    ...(ctx.farmId ? [{ model: IncomeAllocation, as: "allocations", attributes: ["farmId"], required: false }] : []),
+                ],
                 order: [["incomeDate", "ASC"]],
             }),
         ]);
 
-        const toPayMap = new Map<string, { contactId: string | null; contactName: string; phone: string | null; totalPendingPaise: number; items: unknown[] }>();
+        const toPayMap = new Map<string, { contactId: string | null; contactName: string; phone: string | null; contactType: string | null; totalPendingPaise: number; items: unknown[] }>();
         let totalToPayPaise = 0;
 
         for (const exp of pendingExpenses) {
+            if (ctx.farmId) {
+                const allocs = (exp as unknown as { allocations?: Array<{ farmId: string }> }).allocations ?? [];
+                if (exp.farmId !== ctx.farmId && !allocs.some((a) => a.farmId === ctx.farmId)) {
+                    continue;
+                }
+            }
             const pendPaise = toPaise(exp.pendingAmount);
             if (pendPaise <= 0) continue;
             totalToPayPaise += pendPaise;
 
-            const contact = (exp as unknown as { contact?: { id: string; name: string; phone: string | null } }).contact;
+            const contact = (exp as unknown as { contact?: { id: string; name: string; phone: string | null; contactType: string } }).contact;
             const key = exp.contactId ?? "UNASSIGNED";
             const group = toPayMap.get(key) ?? {
                 contactId: exp.contactId ?? null,
                 contactName: contact?.name ?? "Unassigned",
                 phone: contact?.phone ?? null,
+                contactType: contact?.contactType ?? null,
                 totalPendingPaise: 0,
                 items: [],
             };
@@ -523,6 +544,10 @@ export class ReportService implements IReportService {
                 date: exp.expenseDate,
                 itemName: exp.itemName,
                 category: exp.category,
+                farmYearId: exp.farmYearId,
+                farmId: exp.farmId ?? null,
+                refType: exp.refType ?? null,
+                refId: exp.refId ?? null,
                 totalAmount: exp.totalAmount,
                 paidAmount: exp.paidAmount,
                 pendingAmount: exp.pendingAmount,
@@ -530,20 +555,27 @@ export class ReportService implements IReportService {
             toPayMap.set(key, group);
         }
 
-        const toReceiveMap = new Map<string, { contactId: string | null; contactName: string; phone: string | null; totalPendingPaise: number; items: unknown[] }>();
+        const toReceiveMap = new Map<string, { contactId: string | null; contactName: string; phone: string | null; contactType: string | null; totalPendingPaise: number; items: unknown[] }>();
         let totalToReceivePaise = 0;
 
         for (const inc of pendingIncomes) {
+            if (ctx.farmId) {
+                const allocs = (inc as unknown as { allocations?: Array<{ farmId: string }> }).allocations ?? [];
+                if (inc.farmId !== ctx.farmId && !allocs.some((a) => a.farmId === ctx.farmId)) {
+                    continue;
+                }
+            }
             const pendPaise = toPaise(inc.pendingAmount);
             if (pendPaise <= 0) continue;
             totalToReceivePaise += pendPaise;
 
-            const contact = (inc as unknown as { contact?: { id: string; name: string; phone: string | null } }).contact;
+            const contact = (inc as unknown as { contact?: { id: string; name: string; phone: string | null; contactType: string } }).contact;
             const key = inc.contactId ?? "UNASSIGNED";
             const group = toReceiveMap.get(key) ?? {
                 contactId: inc.contactId ?? null,
                 contactName: contact?.name ?? "Unassigned",
                 phone: contact?.phone ?? null,
+                contactType: contact?.contactType ?? null,
                 totalPendingPaise: 0,
                 items: [],
             };
@@ -553,6 +585,8 @@ export class ReportService implements IReportService {
                 date: inc.incomeDate,
                 title: inc.title,
                 category: inc.category,
+                farmYearId: inc.farmYearId,
+                farmId: inc.farmId ?? null,
                 totalAmount: inc.totalAmount,
                 receivedAmount: inc.receivedAmount,
                 pendingAmount: inc.pendingAmount,
@@ -572,6 +606,7 @@ export class ReportService implements IReportService {
                     contactId: g.contactId,
                     contactName: g.contactName,
                     phone: g.phone,
+                    contactType: g.contactType,
                     totalPending: fromPaise(g.totalPendingPaise),
                     items: g.items,
                 })),
@@ -581,6 +616,7 @@ export class ReportService implements IReportService {
                     contactId: g.contactId,
                     contactName: g.contactName,
                     phone: g.phone,
+                    contactType: g.contactType,
                     totalPending: fromPaise(g.totalPendingPaise),
                     items: g.items,
                 })),

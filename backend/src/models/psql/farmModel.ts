@@ -18,6 +18,7 @@ export class Farm extends Model<IFarmAttributes, TFarmCreationAttributes> implem
     declare surveyNo: string | null;
     declare khataNo: string | null;
     declare notes: string | null;
+    declare closedFarmYearIds: string[];
     declare status: COMMON_STATUS;
     declare createdBy: string | null;
     declare updatedBy: string | null;
@@ -105,6 +106,12 @@ export const initFarmModel = (sequelize: Sequelize): typeof Farm => {
             notes: {
                 type: DataTypes.TEXT,
                 allowNull: true,
+            },
+            closedFarmYearIds: {
+                type: DataTypes.JSONB,
+                allowNull: false,
+                defaultValue: [],
+                field: "closed_farm_year_ids",
             },
             status: {
                 type: DataTypes.STRING,

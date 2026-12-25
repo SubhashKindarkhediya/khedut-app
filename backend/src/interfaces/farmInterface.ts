@@ -16,5 +16,6 @@ export interface IFarmAttributes extends commonAttributes {
     surveyNo?: string | null;
     khataNo?: string | null;
     notes?: string | null;
+    closedFarmYearIds?: string[];
     status: COMMON_STATUS;
 }

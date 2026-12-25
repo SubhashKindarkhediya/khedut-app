@@ -6,6 +6,6 @@ export const FILE_STORE = {
         DOCUMENTS: "documents",
         TEMP: "temp",
     },
-    ALLOWED_IMAGE_MIME_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+    ALLOWED_IMAGE_MIME_TYPES: ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"],
     ALLOWED_DOCUMENT_MIME_TYPES: ["application/pdf", "text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
 } as const;

@@ -1,5 +1,7 @@
 import { Op, type Transaction } from "sequelize";
 import { EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, HTTP_STATUS } from "../constants/app";
+import type { IPartnerShareOverrideItem } from "../interfaces";
+import { Contact } from "../models/psql/contactModel";
 import { Crop } from "../models/psql/cropModel";
 import { Farm } from "../models/psql/farmModel";
 import { FarmYear } from "../models/psql/farmYearModel";
@@ -204,4 +206,49 @@ export const resolveCropAllocationPlan = async (params: {
         splitMode: finalSplitMode,
         rows,
     };
+};
+
+export const validatePartnerShareOverrides = async (params: {
+    overrides?: IPartnerShareOverrideItem[] | null;
+    ownerUserId: string;
+    invalidContactMsg: string;
+    sumMismatchMsg: string;
+    transaction?: Transaction;
+}): Promise<IPartnerShareOverrideItem[] | null> => {
+    const { overrides, ownerUserId, invalidContactMsg, sumMismatchMsg, transaction } = params;
+    if (!overrides || overrides.length === 0) return null;
+
+    const mergedByContact = new Map<string, number>();
+    for (const row of overrides) {
+        const cId = String(row.contactId ?? "").trim();
+        const pctBp = Math.round(Number(row.sharePct ?? 0) * 100);
+        if (!cId || !Number.isFinite(pctBp) || pctBp < 0 || pctBp > 10000) {
+            throw new ApiError(HTTP_STATUS.BAD_REQUEST, invalidContactMsg);
+        }
+        mergedByContact.set(cId, (mergedByContact.get(cId) ?? 0) + pctBp);
+    }
+
+    const totalBp = Array.from(mergedByContact.values()).reduce((sum, bp) => sum + bp, 0);
+    if (totalBp !== 10000) {
+        throw new ApiError(HTTP_STATUS.BAD_REQUEST, sumMismatchMsg);
+    }
+
+    const contactIds = Array.from(mergedByContact.keys());
+    const validContacts = await Contact.findAll({
+        where: {
+            id: { [Op.in]: contactIds },
+            userId: ownerUserId,
+            deletedAt: null,
+        },
+        attributes: ["id"],
+        transaction,
+    });
+    if (validContacts.length !== contactIds.length) {
+        throw new ApiError(HTTP_STATUS.BAD_REQUEST, invalidContactMsg);
+    }
+
+    return Array.from(mergedByContact.entries()).map(([contactId, pctBp]) => ({
+        contactId,
+        sharePct: Number((pctBp / 100).toFixed(2)),
+    }));
 };

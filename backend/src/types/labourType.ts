@@ -1,5 +1,6 @@
 import type { Optional } from "sequelize";
 import type { CONTACT_TYPE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, PAYMENT_MODE, WAGE_TYPE } from "../constants/app";
+import type { IPartnerShareOverrideItem } from "../interfaces/expenseInterface";
 import type { ILabourEntryAttributes } from "../interfaces/labourInterface";
 
 export type TLabourEntryCreationAttributes = Optional<
@@ -11,12 +12,15 @@ export type TLabourEntryCreationAttributes = Optional<
     | "wageType"
     | "workerCount"
     | "days"
+    | "halfDayWorkerCount"
+    | "halfDayCount"
     | "rate"
     | "paidAmount"
     | "pendingAmount"
     | "paymentStatus"
     | "allocationScope"
     | "splitMode"
+    | "partnerShareOverrides"
     | "notes"
     | "createdBy"
     | "updatedBy"
@@ -40,12 +44,15 @@ export type TLabourCreatePayload = {
     wageType?: WAGE_TYPE;
     workerCount?: number;
     days?: number | null;
+    halfDayWorkerCount?: number;
+    halfDayCount?: number | null;
     rate?: number | null;
     totalAmount?: number;
     allocationScope?: EXPENSE_ALLOCATION_SCOPE;
     splitMode?: EXPENSE_SPLIT_MODE;
     cropIds?: string[];
     allocations?: TLabourAllocationInputItem[];
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     contactId?: string | null;
     contactName?: string | null;
     contactPhone?: string | null;
@@ -68,12 +75,15 @@ export type TLabourUpdatePayload = {
     wageType?: WAGE_TYPE;
     workerCount?: number;
     days?: number | null;
+    halfDayWorkerCount?: number;
+    halfDayCount?: number | null;
     rate?: number | null;
     totalAmount?: number;
     allocationScope?: EXPENSE_ALLOCATION_SCOPE;
     splitMode?: EXPENSE_SPLIT_MODE;
     cropIds?: string[];
     allocations?: TLabourAllocationInputItem[];
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     contactId?: string | null;
     contactName?: string | null;
     contactPhone?: string | null;

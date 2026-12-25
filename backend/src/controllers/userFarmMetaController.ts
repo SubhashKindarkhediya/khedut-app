@@ -8,6 +8,7 @@ import { isAdminUser, sendSuccessResponse } from "../helpers/utils";
 import { UserFarmMetaService } from "../services/Concrete/userFarmMetaService";
 import type { IUserFarmMetaService } from "../services/Contracts/IUserFarmMetaService";
 import type {
+    TUserFarmMetaCarryForwardPayload,
     TUserFarmMetaContextQuery,
     TUserFarmMetaCreatePayload,
     TUserFarmMetaFilterReqData,
@@ -142,6 +143,21 @@ export class UserFarmMetaController {
             const reqData = { ...req.params, ...req.query, ...req.body } as TUserFarmMetaTransferPayload;
             const result = await this.userFarmMetaService.transferMetaToFarmYear(reqData, actorUserId, actorUserId, isAdminUser(req));
             sendSuccessResponse(res, HTTP_STATUS.CREATED, USER_FARM_META_SUCCESS_MESSAGES.TRANSFERRED, result);
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    carryForwardYear = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const actorUserId = req.user?.id;
+            if (!actorUserId) {
+                throw new ApiError(HTTP_STATUS.UNAUTHORIZED, ERROR_MESSAGES.UNAUTHORIZED);
+            }
+
+            const reqData = { ...req.params, ...req.query, ...req.body } as TUserFarmMetaCarryForwardPayload;
+            const result = await this.userFarmMetaService.carryForwardYear(reqData, actorUserId, actorUserId, isAdminUser(req));
+            sendSuccessResponse(res, HTTP_STATUS.OK, USER_FARM_META_SUCCESS_MESSAGES.CARRIED_FORWARD, result);
         } catch (error) {
             next(error);
         }

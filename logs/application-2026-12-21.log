@@ -1,0 +1,1 @@
+{"address":"127.0.0.1","code":"EACCES","errno":-4092,"level":"error","message":"Failed to bootstrap application connect EACCES 127.0.0.1:5432","port":5432,"service":"Khedut API","stack":"Error: connect EACCES 127.0.0.1:5432\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)","syscall":"connect","timestamp":"2026-12-21 21:46:54"}

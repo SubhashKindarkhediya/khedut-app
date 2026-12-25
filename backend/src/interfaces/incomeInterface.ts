@@ -1,5 +1,6 @@
 import type { ENTRY_SOURCE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, INCOME_CATEGORY, INCOME_KIND, ITEM_UNIT, PAYMENT_STATUS } from "../constants/app";
 import type { commonAttributes } from "./commonInterface";
+import type { IPartnerShareOverrideItem } from "./expenseInterface";
 
 export interface IIncomeAttributes extends commonAttributes {
     id: string;
@@ -21,7 +22,9 @@ export interface IIncomeAttributes extends commonAttributes {
     pendingAmount: number | string;
     paymentStatus: PAYMENT_STATUS;
     source: ENTRY_SOURCE;
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     attachmentUrl?: string | null;
+    attachmentUrls?: string[];
     notes?: string | null;
 }
 

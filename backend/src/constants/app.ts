@@ -70,6 +70,7 @@ export enum SEASON_TYPE {
 export enum CONTACT_TYPE {
     PARTNER = "PARTNER",
     LANDOWNER = "LANDOWNER",
+    TENANT = "TENANT",
     SHOP = "SHOP",
     BUYER = "BUYER",
     WORKER = "WORKER",
@@ -117,6 +118,7 @@ export enum META_MEMBER_TYPE {
     OWNER = "OWNER",
     PARTNER = "PARTNER",
     LANDOWNER = "LANDOWNER",
+    TENANT = "TENANT",
     MANAGER = "MANAGER",
 }
 

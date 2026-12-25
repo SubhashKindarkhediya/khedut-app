@@ -21,6 +21,10 @@ export type TUserFarmMetaCreatePayload = {
     isActive?: COMMON_STATUS;
     expenseSharePct?: number;
     incomeSharePct?: number;
+    categoryExpenseShares?: Record<string, number>;
+    allocatedAreaValue?: number | null;
+    cropIds?: string[];
+    autoSyncOwnerShare?: boolean;
     joiningDate?: Date | string | null;
     endDate?: Date | string | null;
     leaseDetails?: ILeaseDetailsSubDoc | null;
@@ -28,7 +32,9 @@ export type TUserFarmMetaCreatePayload = {
     additionalField?: Record<string, unknown>;
 };
 
-export type TUserFarmMetaUpdatePayload = Partial<Omit<IUserFarmMetaAttributes, "id" | "ownerUserId" | "farmId" | "memberCode" | "createdBy" | "createdAt" | "updatedAt" | "deletedAt">>;
+export type TUserFarmMetaUpdatePayload = Partial<Omit<IUserFarmMetaAttributes, "id" | "ownerUserId" | "farmId" | "memberCode" | "createdBy" | "createdAt" | "updatedAt" | "deletedAt">> & {
+    autoSyncOwnerShare?: boolean;
+};
 
 export type TUserFarmMetaStatusUpdatePayload = {
     id: string;
@@ -60,3 +66,15 @@ export type TUserFarmMetaContextQuery = {
 };
 
 export type TUserFarmMetaFilterReqData = TFilterReqData<IUserFarmMetaAttributes>;
+
+export type TUserFarmMetaCarryForwardFarmItem = {
+    farmId: string;
+    keepOpen: boolean;
+    copyMembers?: boolean;
+};
+
+export type TUserFarmMetaCarryForwardPayload = {
+    sourceFarmYearId?: string | null;
+    targetFarmYearId: string;
+    farms: TUserFarmMetaCarryForwardFarmItem[];
+};

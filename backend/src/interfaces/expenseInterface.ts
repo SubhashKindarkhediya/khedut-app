@@ -1,6 +1,11 @@
 import type { ENTRY_SOURCE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_CATEGORY, EXPENSE_KIND, EXPENSE_REF_TYPE, EXPENSE_SPLIT_MODE, ITEM_UNIT, PAYMENT_STATUS } from "../constants/app";
 import type { commonAttributes } from "./commonInterface";
 
+export interface IPartnerShareOverrideItem {
+    contactId: string;
+    sharePct: number;
+}
+
 export interface IExpenseAttributes extends commonAttributes {
     id: string;
     userId: string;
@@ -23,7 +28,9 @@ export interface IExpenseAttributes extends commonAttributes {
     source: ENTRY_SOURCE;
     refType?: EXPENSE_REF_TYPE | null;
     refId?: string | null;
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     attachmentUrl?: string | null;
+    attachmentUrls?: string[];
     notes?: string | null;
 }
 

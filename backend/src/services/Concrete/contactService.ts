@@ -60,7 +60,8 @@ export class ContactService extends SequelizeCommonService<Contact> implements I
         }
 
         if (reqData.isSelf !== undefined) {
-            Object.assign(where, { isSelf: Boolean(reqData.isSelf) });
+            const isSelfBool = reqData.isSelf === true || String(reqData.isSelf) === "true";
+            Object.assign(where, { isSelf: isSelfBool });
         }
 
         if (reqData.linkedUserId !== undefined) {

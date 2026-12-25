@@ -105,6 +105,26 @@ export const normalizeOptionalString = (value: unknown): string | null | undefin
     return trimmed.length > 0 ? trimmed : null;
 };
 
+/**
+ * Safely normalizes a Date instance (e.g. from Joi.date().iso()) or ISO string to YYYY-MM-DD.
+ * Avoids `String(date).slice(0, 10)` which truncates Date.toString() into "Mon Dec 21" (year 2001).
+ */
+export const toIsoDateOnly = (value: unknown): string => {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? "" : value.toISOString().slice(0, 10);
+    }
+    const raw = String(value ?? "").trim();
+    if (!raw) {
+        return "";
+    }
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+    if (isoMatch) {
+        return isoMatch[1];
+    }
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+};
+
 export const resolveRequestLanguage = (req: Request): APP_LANGUAGE => {
     if (req.user?.language) {
         return normalizeLanguage(req.user.language);
@@ -113,4 +133,27 @@ export const resolveRequestLanguage = (req: Request): APP_LANGUAGE => {
         return normalizeLanguage(req.customHeaders.language);
     }
     return APP_LANGUAGE.GU;
+};
+
+/**
+ * Normalizes single/multi attachment inputs so attachmentUrl and attachmentUrls always stay in sync.
+ */
+export const resolveAttachmentFields = (attachmentUrls?: string[] | null, attachmentUrl?: string | null): { attachmentUrl: string | null; attachmentUrls: string[] } | undefined => {
+    if (attachmentUrls !== undefined) {
+        const uniqueClean = Array.from(new Set((attachmentUrls ?? []).map((u) => String(u ?? "").trim()).filter((u) => u.length > 0))).slice(0, 10);
+        return {
+            attachmentUrl: uniqueClean[0] ?? null,
+            attachmentUrls: uniqueClean,
+        };
+    }
+
+    if (attachmentUrl !== undefined) {
+        const cleanSingle = normalizeOptionalString(attachmentUrl) ?? null;
+        return {
+            attachmentUrl: cleanSingle,
+            attachmentUrls: cleanSingle ? [cleanSingle] : [],
+        };
+    }
+
+    return undefined;
 };

@@ -10,6 +10,7 @@ const cropBaseSchema = Joi.object<ICropAttributes & { id?: string; includeDetail
     farmId: uuidValidator(),
     farmYearId: uuidValidator(),
     seasonType: enumFieldAlternatives(SEASON_TYPE),
+    seasons: Joi.array().items(enumFieldAlternatives(SEASON_TYPE)).min(1).unique().optional(),
     cropCode: enumFieldAlternatives(CROP_TYPE),
     cropName: Joi.string().trim().min(1).max(120).optional(),
     variety: Joi.string().trim().max(120).allow("", null).optional(),
@@ -18,6 +19,8 @@ const cropBaseSchema = Joi.object<ICropAttributes & { id?: string; includeDetail
     sowingDate: Joi.date().iso().allow(null).optional(),
     harvestDate: Joi.date().iso().allow(null).optional(),
     status: enumFieldAlternatives(CROP_STATUS),
+    isIntercrop: Joi.boolean().optional(),
+    parentCropId: uuidValidator().allow("", null).optional(),
     notes: Joi.string().trim().max(1000).allow("", null).optional(),
 });
 
@@ -25,11 +28,12 @@ class CropValidator extends BaseCrudValidator<ICropAttributes & { id?: string; i
     constructor() {
         super(cropBaseSchema, {
             create: {
-                required: ["farmId", "farmYearId", "seasonType", "cropName"],
+                required: ["farmId", "farmYearId", "cropName"],
                 forbidden: ["id"],
                 customFields: {
                     cropCode: enumFieldAlternatives(CROP_TYPE).default(CROP_TYPE.OTHER),
                     status: enumFieldAlternatives(CROP_STATUS).default(CROP_STATUS.ACTIVE),
+                    isIntercrop: Joi.boolean().default(false),
                 },
             },
             update: {

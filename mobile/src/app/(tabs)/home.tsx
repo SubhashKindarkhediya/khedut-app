@@ -1,17 +1,16 @@
 import { router } from "expo-router";
-import { Calendar, Milk, ShoppingBag, Tractor, TrendingUp } from "lucide-react-native";
+import { Milk, ShoppingBag, Tractor, TrendingUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { FadeInSlide, LanguageDropdown, ScreenWrapper } from "@/components/ui";
-import { COLORS, FONT_SIZES, RADIUS, ROUTES, SPACING } from "@/constants";
+import { COLORS, FONT_SIZES, ROUTES, SPACING } from "@/constants";
 import { GridModuleCard, HeroFarmingCard } from "@/modules/home/ModuleCard";
-import { useAppStore, useAuthStore } from "@/store";
+import { useAuthStore } from "@/store";
 import { getTimeGreetingKey } from "@/utils";
 
 export default function HomeScreen() {
     const { t } = useTranslation();
     const user = useAuthStore((state) => state.user);
-    const activeFarmYear = useAppStore((state) => state.activeFarmYear);
 
     const displayName = user?.name?.trim() || t("home.farmerDefaultName");
     const greetingKey = getTimeGreetingKey();
@@ -25,12 +24,6 @@ export default function HomeScreen() {
                         <Text style={styles.farmerName} numberOfLines={1}>
                             {displayName}
                         </Text>
-                        {activeFarmYear ? (
-                            <View style={styles.yearBadge}>
-                                <Calendar size={12} color={COLORS.primary} />
-                                <Text style={styles.yearBadgeText}>{t("home.activeYear", { label: activeFarmYear.label })}</Text>
-                            </View>
-                        ) : null}
                     </View>
                     <LanguageDropdown />
                 </View>
@@ -86,22 +79,6 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.xxl,
         fontWeight: "800",
         color: COLORS.textPrimary,
-    },
-    yearBadge: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.xs,
-        backgroundColor: COLORS.primaryTint,
-        paddingHorizontal: SPACING.sm + 2,
-        paddingVertical: 3,
-        borderRadius: RADIUS.pill,
-        alignSelf: "flex-start",
-        marginTop: SPACING.xs,
-    },
-    yearBadgeText: {
-        fontSize: FONT_SIZES.xs,
-        fontWeight: "700",
-        color: COLORS.primary,
     },
     sectionLabel: {
         fontSize: FONT_SIZES.sm,

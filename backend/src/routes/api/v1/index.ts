@@ -14,6 +14,7 @@ import otpVerificationRoute from "./otpVerificationRoute";
 import paymentRoute from "./paymentRoute";
 import reportRoute from "./reportRoute";
 import settlementRoute from "./settlementRoute";
+import uploadRoute from "./uploadRoute";
 import userFarmMetaRoute from "./userFarmMetaRoute";
 import userRoute from "./userRoute";
 
@@ -35,5 +36,6 @@ router.use("/income", jwtAuth, incomeRoute);
 router.use("/labour", jwtAuth, labourRoute);
 router.use("/settlement", jwtAuth, settlementRoute);
 router.use("/report", jwtAuth, reportRoute);
+router.use("/upload", jwtAuth, uploadRoute);
 
 export default router;

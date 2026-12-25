@@ -19,7 +19,7 @@ import {
 import { ERROR_MESSAGES, EXPENSE_ERROR_MESSAGES, SETTLEMENT_ERROR_MESSAGES } from "../../constants/errorMessages";
 import { ApiError } from "../../helpers/apiError";
 import { computePaymentStatus, fromPaise, splitIntegerByWeights, toPaise } from "../../helpers/moneyHelper";
-import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder } from "../../helpers/utils";
+import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder, toIsoDateOnly } from "../../helpers/utils";
 import type { IPartnerSettlementAttributes } from "../../interfaces";
 import { UserFarmMetaModel } from "../../models/mongodb/userFarmMetaModel";
 import { sequelize } from "../../models/psql";
@@ -91,10 +91,10 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
         if (reqData.startDate !== undefined || reqData.endDate !== undefined) {
             const dateFilter: Record<symbol, string> = {};
             if (reqData.startDate) {
-                dateFilter[Op.gte] = String(reqData.startDate).slice(0, 10);
+                dateFilter[Op.gte] = toIsoDateOnly(reqData.startDate);
             }
             if (reqData.endDate) {
-                dateFilter[Op.lte] = String(reqData.endDate).slice(0, 10);
+                dateFilter[Op.lte] = toIsoDateOnly(reqData.endDate);
             }
             Object.assign(where, { settledOn: dateFilter });
         }
@@ -159,7 +159,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                 fromContactId: fromContact.id,
                 toContactId: toContact.id,
                 amount: fromPaise(amountPaise),
-                settledOn: String(payload.settledOn).slice(0, 10),
+                settledOn: toIsoDateOnly(payload.settledOn),
                 paymentMode: payload.paymentMode ?? PAYMENT_MODE.CASH,
                 referenceNo: normalizeOptionalString(payload.referenceNo) ?? null,
                 notes: normalizeOptionalString(payload.notes) ?? null,
@@ -225,7 +225,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                 fromContactId: nextFrom,
                 toContactId: nextTo,
                 ...(payload.amount !== undefined ? { amount: fromPaise(toPaise(payload.amount)) } : {}),
-                ...(payload.settledOn !== undefined ? { settledOn: String(payload.settledOn).slice(0, 10) } : {}),
+                ...(payload.settledOn !== undefined ? { settledOn: toIsoDateOnly(payload.settledOn) } : {}),
                 ...(payload.paymentMode !== undefined ? { paymentMode: payload.paymentMode } : {}),
                 ...(payload.referenceNo !== undefined ? { referenceNo: normalizeOptionalString(payload.referenceNo) ?? null } : {}),
                 ...(payload.notes !== undefined ? { notes: normalizeOptionalString(payload.notes) ?? null } : {}),
@@ -317,7 +317,11 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                       status: META_APPROVAL_STATUS.ACCEPTED,
                   });
 
-        const shareCandidates = metas.filter((m) => m.contactId && !m.isSelfMeta && (Number(m.expenseSharePct) > 0 || Number(m.incomeSharePct) > 0));
+        const shareCandidates = metas.filter((m) => {
+            if (!m.contactId || m.isSelfMeta || m.metaType !== META_RECORD_TYPE.MEMBERSHIP) return false;
+            const hasCategoryShare = Object.values(m.categoryExpenseShares || {}).some((v) => Number(v) > 0);
+            return Number(m.expenseSharePct) > 0 || Number(m.incomeSharePct) > 0 || hasCategoryShare;
+        });
 
         if (shareCandidates.length === 0) {
             return {
@@ -333,25 +337,59 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             };
         }
 
-        const partnerMap = new Map<string, { contactId: string; memberType: string; expenseSharePct: number; incomeSharePct: number }>();
+        const partnerMap = new Map<
+            string,
+            {
+                contactId: string;
+                memberType: string;
+                expenseSharePct: number;
+                incomeSharePct: number;
+                categoryExpenseShares: Record<string, number>;
+                allocatedAreaValue: number | null;
+                cropIds: string[];
+            }
+        >();
         for (const meta of shareCandidates) {
             const cId = meta.contactId as string;
+            const metaCategories = meta.categoryExpenseShares || {};
+            const metaCrops = Array.isArray(meta.cropIds) ? meta.cropIds : [];
+            const metaArea = meta.allocatedAreaValue !== undefined && meta.allocatedAreaValue !== null ? Number(meta.allocatedAreaValue) : null;
             const prev = partnerMap.get(cId);
             if (prev) {
                 prev.expenseSharePct = Number((prev.expenseSharePct + Number(meta.expenseSharePct ?? 0)).toFixed(2));
                 prev.incomeSharePct = Number((prev.incomeSharePct + Number(meta.incomeSharePct ?? 0)).toFixed(2));
+                for (const [catKey, catPct] of Object.entries(metaCategories)) {
+                    prev.categoryExpenseShares[catKey] = Number(((prev.categoryExpenseShares[catKey] ?? 0) + Number(catPct ?? 0)).toFixed(2));
+                }
+                if (metaArea !== null) {
+                    prev.allocatedAreaValue = Number(((prev.allocatedAreaValue ?? 0) + metaArea).toFixed(2));
+                }
+                prev.cropIds = Array.from(new Set([...prev.cropIds, ...metaCrops]));
             } else {
+                const clonedCategories: Record<string, number> = {};
+                for (const [catKey, catPct] of Object.entries(metaCategories)) {
+                    clonedCategories[catKey] = Number(catPct ?? 0);
+                }
                 partnerMap.set(cId, {
                     contactId: cId,
                     memberType: meta.memberType,
                     expenseSharePct: Number(meta.expenseSharePct ?? 0),
                     incomeSharePct: Number(meta.incomeSharePct ?? 0),
+                    categoryExpenseShares: clonedCategories,
+                    allocatedAreaValue: metaArea,
+                    cropIds: metaCrops,
                 });
             }
         }
 
-        const totalExpenseBp = Array.from(partnerMap.values()).reduce((acc, p) => acc + Math.round(p.expenseSharePct * 100), 0);
-        const totalIncomeBp = Array.from(partnerMap.values()).reduce((acc, p) => acc + Math.round(p.incomeSharePct * 100), 0);
+        const farmArea = Number(farm.areaValue ?? 0);
+        const getEffectiveRatio = (p: { memberType: string; allocatedAreaValue: number | null }): number => {
+            if (p.memberType === META_MEMBER_TYPE.OWNER || !p.allocatedAreaValue || farmArea <= 0) return 1;
+            return Math.min(1, p.allocatedAreaValue / farmArea);
+        };
+
+        const totalExpenseBp = Array.from(partnerMap.values()).reduce((acc, p) => acc + Math.round(p.expenseSharePct * getEffectiveRatio(p) * 100), 0);
+        const totalIncomeBp = Array.from(partnerMap.values()).reduce((acc, p) => acc + Math.round(p.incomeSharePct * getEffectiveRatio(p) * 100), 0);
 
         if (totalExpenseBp !== 10000 || totalIncomeBp !== 10000) {
             throw new ApiError(
@@ -375,8 +413,12 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             : [];
 
         const scopedExpenseWeightMap = new Map<string, number>();
+        const expAllocsByExpenseId = new Map<string, typeof expAllocations>();
         for (const alloc of expAllocations) {
             scopedExpenseWeightMap.set(alloc.expenseId, (scopedExpenseWeightMap.get(alloc.expenseId) ?? 0) + toPaise(alloc.allocatedAmount));
+            const list = expAllocsByExpenseId.get(alloc.expenseId) ?? [];
+            list.push(alloc);
+            expAllocsByExpenseId.set(alloc.expenseId, list);
         }
         if (!cleanCropId) {
             for (const exp of expenses) {
@@ -411,6 +453,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
         const expensePayments = expPayFilters.length > 0 ? await Payment.findAll({ where: { [Op.or]: expPayFilters } }) : [];
 
         const paidExpensesByPartner = new Map<string, number>();
+        const paidPaiseByExpense = new Map<string, number>();
         let totalPaidExpensesPaise = 0;
 
         for (const pay of expensePayments) {
@@ -428,6 +471,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
 
             totalPaidExpensesPaise += attributedPaise;
             paidExpensesByPartner.set(pay.partnerContactId, (paidExpensesByPartner.get(pay.partnerContactId) ?? 0) + attributedPaise);
+            paidPaiseByExpense.set(expId, (paidPaiseByExpense.get(expId) ?? 0) + attributedPaise);
 
             if (!partnerMap.has(pay.partnerContactId)) {
                 partnerMap.set(pay.partnerContactId, {
@@ -435,7 +479,26 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                     memberType: META_MEMBER_TYPE.PARTNER,
                     expenseSharePct: 0,
                     incomeSharePct: 0,
+                    categoryExpenseShares: {},
+                    allocatedAreaValue: null,
+                    cropIds: [],
                 });
+            }
+
+            if (Array.isArray(exp.partnerShareOverrides)) {
+                for (const overrideItem of exp.partnerShareOverrides) {
+                    if (overrideItem?.contactId && !partnerMap.has(overrideItem.contactId)) {
+                        partnerMap.set(overrideItem.contactId, {
+                            contactId: overrideItem.contactId,
+                            memberType: META_MEMBER_TYPE.PARTNER,
+                            expenseSharePct: 0,
+                            incomeSharePct: 0,
+                            categoryExpenseShares: {},
+                            allocatedAreaValue: null,
+                            cropIds: [],
+                        });
+                    }
+                }
             }
         }
 
@@ -454,8 +517,12 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             : [];
 
         const scopedIncomeWeightMap = new Map<string, number>();
+        const incAllocsByIncomeId = new Map<string, typeof incAllocations>();
         for (const alloc of incAllocations) {
             scopedIncomeWeightMap.set(alloc.incomeId, (scopedIncomeWeightMap.get(alloc.incomeId) ?? 0) + toPaise(alloc.allocatedAmount));
+            const list = incAllocsByIncomeId.get(alloc.incomeId) ?? [];
+            list.push(alloc);
+            incAllocsByIncomeId.set(alloc.incomeId, list);
         }
         if (!cleanCropId) {
             for (const inc of incomes) {
@@ -473,6 +540,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             : [];
 
         const receivedIncomeByPartner = new Map<string, number>();
+        const receivedPaiseByIncome = new Map<string, number>();
         let totalReceivedIncomePaise = 0;
 
         for (const pay of incomePayments) {
@@ -487,6 +555,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
 
             totalReceivedIncomePaise += attributedPaise;
             receivedIncomeByPartner.set(pay.partnerContactId, (receivedIncomeByPartner.get(pay.partnerContactId) ?? 0) + attributedPaise);
+            receivedPaiseByIncome.set(inc.id, (receivedPaiseByIncome.get(inc.id) ?? 0) + attributedPaise);
 
             if (!partnerMap.has(pay.partnerContactId)) {
                 partnerMap.set(pay.partnerContactId, {
@@ -494,7 +563,26 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                     memberType: META_MEMBER_TYPE.PARTNER,
                     expenseSharePct: 0,
                     incomeSharePct: 0,
+                    categoryExpenseShares: {},
+                    allocatedAreaValue: null,
+                    cropIds: [],
                 });
+            }
+
+            if (Array.isArray(inc.partnerShareOverrides)) {
+                for (const overrideItem of inc.partnerShareOverrides) {
+                    if (overrideItem?.contactId && !partnerMap.has(overrideItem.contactId)) {
+                        partnerMap.set(overrideItem.contactId, {
+                            contactId: overrideItem.contactId,
+                            memberType: META_MEMBER_TYPE.PARTNER,
+                            expenseSharePct: 0,
+                            incomeSharePct: 0,
+                            categoryExpenseShares: {},
+                            allocatedAreaValue: null,
+                            cropIds: [],
+                        });
+                    }
+                }
             }
         }
 
@@ -518,10 +606,26 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             settledReceivedMap.set(st.toContactId, (settledReceivedMap.get(st.toContactId) ?? 0) + amtPaise);
 
             if (!partnerMap.has(st.fromContactId)) {
-                partnerMap.set(st.fromContactId, { contactId: st.fromContactId, memberType: META_MEMBER_TYPE.PARTNER, expenseSharePct: 0, incomeSharePct: 0 });
+                partnerMap.set(st.fromContactId, {
+                    contactId: st.fromContactId,
+                    memberType: META_MEMBER_TYPE.PARTNER,
+                    expenseSharePct: 0,
+                    incomeSharePct: 0,
+                    categoryExpenseShares: {},
+                    allocatedAreaValue: null,
+                    cropIds: [],
+                });
             }
             if (!partnerMap.has(st.toContactId)) {
-                partnerMap.set(st.toContactId, { contactId: st.toContactId, memberType: META_MEMBER_TYPE.PARTNER, expenseSharePct: 0, incomeSharePct: 0 });
+                partnerMap.set(st.toContactId, {
+                    contactId: st.toContactId,
+                    memberType: META_MEMBER_TYPE.PARTNER,
+                    expenseSharePct: 0,
+                    incomeSharePct: 0,
+                    categoryExpenseShares: {},
+                    allocatedAreaValue: null,
+                    cropIds: [],
+                });
             }
         }
 
@@ -532,14 +636,99 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
         });
         const contactMap = new Map(contacts.map((c) => [c.id, c]));
 
-        const expectedExpShares = splitIntegerByWeights(
-            totalPaidExpensesPaise,
-            partnersList.map((p) => Math.round(p.expenseSharePct * 100)),
-        );
-        const expectedIncShares = splitIntegerByWeights(
-            totalReceivedIncomePaise,
-            partnersList.map((p) => Math.round(p.incomeSharePct * 100)),
-        );
+        const ownerIndex = partnersList.findIndex((p) => p.memberType === META_MEMBER_TYPE.OWNER);
+        const getPartnerScopeFactor = (
+            partner: (typeof partnersList)[number],
+            allocRows: Array<{ cropId: string; allocatedAmount: number | string }>,
+            totalScopedPaise: number,
+            allocationScope: EXPENSE_ALLOCATION_SCOPE,
+        ): number => {
+            if (partner.memberType === META_MEMBER_TYPE.OWNER) return 1;
+            const partialRatio = partner.allocatedAreaValue && farmArea > 0 ? Math.min(1, partner.allocatedAreaValue / farmArea) : 1;
+
+            if (partner.cropIds.length > 0 && allocationScope !== EXPENSE_ALLOCATION_SCOPE.GENERAL && totalScopedPaise > 0) {
+                const matchedPaise = allocRows.filter((a) => partner.cropIds.includes(a.cropId)).reduce((sum, a) => sum + toPaise(a.allocatedAmount), 0);
+                if (matchedPaise > 0) {
+                    return Math.min(1, matchedPaise / totalScopedPaise);
+                }
+                if (allocRows.length > 0) {
+                    return 0;
+                }
+            }
+            return partialRatio;
+        };
+
+        const resolveWeightsWithOwnerRemainder = (nonOwnerWeightsBp: number[]): number[] => {
+            if (ownerIndex < 0) return nonOwnerWeightsBp;
+            const nonOwnerSum = nonOwnerWeightsBp.reduce((sum, w, idx) => (idx === ownerIndex ? sum : sum + w), 0);
+            const finalWeights = [...nonOwnerWeightsBp];
+            finalWeights[ownerIndex] = Math.max(0, 10000 - nonOwnerSum);
+            return finalWeights;
+        };
+
+        const expectedExpensesByPartner = new Map<string, number>();
+        for (const [expId, expPaidPaise] of paidPaiseByExpense.entries()) {
+            const exp = expenseById.get(expId);
+            if (!exp || expPaidPaise <= 0) continue;
+
+            let weightsBp: number[];
+            if (Array.isArray(exp.partnerShareOverrides) && exp.partnerShareOverrides.length > 0) {
+                const overrideMap = new Map<string, number>(exp.partnerShareOverrides.map((o) => [o.contactId, Math.round(Number(o.sharePct ?? 0) * 100)]));
+                weightsBp = partnersList.map((p) => overrideMap.get(p.contactId) ?? 0);
+            } else {
+                const expAllocs = expAllocsByExpenseId.get(expId) ?? [];
+                const scopedPaise = scopedExpenseWeightMap.get(expId) ?? expPaidPaise;
+                const rawNonOwnerWeights = partnersList.map((p) => {
+                    if (p.memberType === META_MEMBER_TYPE.OWNER) return 0;
+                    const catShare = p.categoryExpenseShares?.[exp.category];
+                    const pct = catShare !== undefined && catShare !== null ? Number(catShare) : p.expenseSharePct;
+                    const factor = getPartnerScopeFactor(p, expAllocs, scopedPaise, exp.allocationScope);
+                    return Math.round(pct * factor * 100);
+                });
+                weightsBp = resolveWeightsWithOwnerRemainder(rawNonOwnerWeights);
+            }
+
+            if (weightsBp.reduce((sum, w) => sum + w, 0) <= 0) {
+                weightsBp = resolveWeightsWithOwnerRemainder(partnersList.map((p) => (p.memberType === META_MEMBER_TYPE.OWNER ? 0 : Math.round(p.expenseSharePct * getEffectiveRatio(p) * 100))));
+            }
+
+            const distributed = splitIntegerByWeights(expPaidPaise, weightsBp);
+            for (let i = 0; i < partnersList.length; i++) {
+                const cId = partnersList[i].contactId;
+                expectedExpensesByPartner.set(cId, (expectedExpensesByPartner.get(cId) ?? 0) + (distributed[i] ?? 0));
+            }
+        }
+
+        const expectedIncomeByPartner = new Map<string, number>();
+        for (const [incId, incReceivedPaise] of receivedPaiseByIncome.entries()) {
+            const inc = incomeById.get(incId);
+            if (!inc || incReceivedPaise <= 0) continue;
+
+            let incWeightsBp: number[];
+            if (Array.isArray(inc.partnerShareOverrides) && inc.partnerShareOverrides.length > 0) {
+                const overrideMap = new Map<string, number>(inc.partnerShareOverrides.map((o) => [o.contactId, Math.round(Number(o.sharePct ?? 0) * 100)]));
+                incWeightsBp = partnersList.map((p) => overrideMap.get(p.contactId) ?? 0);
+            } else {
+                const incAllocs = incAllocsByIncomeId.get(incId) ?? [];
+                const scopedPaise = scopedIncomeWeightMap.get(incId) ?? incReceivedPaise;
+                const rawNonOwnerIncWeights = partnersList.map((p) => {
+                    if (p.memberType === META_MEMBER_TYPE.OWNER) return 0;
+                    const factor = getPartnerScopeFactor(p, incAllocs, scopedPaise, inc.allocationScope);
+                    return Math.round(p.incomeSharePct * factor * 100);
+                });
+                incWeightsBp = resolveWeightsWithOwnerRemainder(rawNonOwnerIncWeights);
+            }
+
+            if (incWeightsBp.reduce((sum, w) => sum + w, 0) <= 0) {
+                incWeightsBp = resolveWeightsWithOwnerRemainder(partnersList.map((p) => (p.memberType === META_MEMBER_TYPE.OWNER ? 0 : Math.round(p.incomeSharePct * getEffectiveRatio(p) * 100))));
+            }
+
+            const distributed = splitIntegerByWeights(incReceivedPaise, incWeightsBp);
+            for (let i = 0; i < partnersList.length; i++) {
+                const cId = partnersList[i].contactId;
+                expectedIncomeByPartner.set(cId, (expectedIncomeByPartner.get(cId) ?? 0) + (distributed[i] ?? 0));
+            }
+        }
 
         const partnerLedgers: IPartnerLedgerPosition[] = [];
         const netPositionsPaise: Array<{ contactId: string; name: string; netPaise: number }> = [];
@@ -549,9 +738,9 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             const c = contactMap.get(p.contactId);
             const contactName = c?.name ?? "Partner";
             const paidExp = paidExpensesByPartner.get(p.contactId) ?? 0;
-            const expShare = expectedExpShares[i] ?? 0;
+            const expShare = expectedExpensesByPartner.get(p.contactId) ?? 0;
             const recInc = receivedIncomeByPartner.get(p.contactId) ?? 0;
-            const incShare = expectedIncShares[i] ?? 0;
+            const incShare = expectedIncomeByPartner.get(p.contactId) ?? 0;
 
             const netBeforePaise = paidExp - expShare + (incShare - recInc);
             const sPaid = settledPaidMap.get(p.contactId) ?? 0;
@@ -642,6 +831,7 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             ownerUserId,
             farmId: farm.id,
             status: META_APPROVAL_STATUS.ACCEPTED,
+            memberType: { $ne: META_MEMBER_TYPE.TENANT },
             "leaseDetails.yearlyRent": { $gt: 0 },
             $or: [{ farmYearId: farmYear.id }, { farmYearId: null }],
         }).sort({ farmYearId: -1 });
@@ -659,14 +849,11 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
             },
         });
 
-        if (crops.length === 0) {
-            throw new ApiError(HTTP_STATUS.BAD_REQUEST, SETTLEMENT_ERROR_MESSAGES.LEASE_CROPS_NOT_FOUND);
-        }
-
+        const hasCrops = crops.length > 0;
         const rentPaise = toPaise(leaseMeta.leaseDetails.yearlyRent);
-        const weights = crops.map((c) => (Number(c.areaValue) > 0 ? Number(c.areaValue) : 1));
-        const splitPaise = splitIntegerByWeights(rentPaise, weights);
-        const splitBps = splitIntegerByWeights(10000, splitPaise);
+        const weights = hasCrops ? crops.map((c) => (Number(c.areaValue) > 0 ? Number(c.areaValue) : 1)) : [];
+        const splitPaise = hasCrops ? splitIntegerByWeights(rentPaise, weights) : [];
+        const splitBps = hasCrops ? splitIntegerByWeights(10000, splitPaise) : [];
 
         const expenseId = await sequelize.transaction(async (transaction) => {
             const existingExpense = await Expense.findOne({
@@ -680,9 +867,9 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                 lock: transaction.LOCK.UPDATE,
             });
 
-            const scope = crops.length === 1 ? EXPENSE_ALLOCATION_SCOPE.SINGLE_CROP : EXPENSE_ALLOCATION_SCOPE.MULTI_CROP;
-            const splitMode = crops.length === 1 ? EXPENSE_SPLIT_MODE.FULL : EXPENSE_SPLIT_MODE.PROPORTIONAL_AREA;
-            const effectiveDate = String(payload.expenseDate ?? leaseMeta.leaseDetails?.startDate ?? farmYear.startDate).slice(0, 10);
+            const scope = !hasCrops ? EXPENSE_ALLOCATION_SCOPE.GENERAL : crops.length === 1 ? EXPENSE_ALLOCATION_SCOPE.SINGLE_CROP : EXPENSE_ALLOCATION_SCOPE.MULTI_CROP;
+            const splitMode = !hasCrops ? EXPENSE_SPLIT_MODE.NONE : crops.length === 1 ? EXPENSE_SPLIT_MODE.FULL : EXPENSE_SPLIT_MODE.PROPORTIONAL_AREA;
+            const effectiveDate = toIsoDateOnly(payload.expenseDate ?? leaseMeta.leaseDetails?.startDate ?? farmYear.startDate);
 
             if (existingExpense) {
                 const paidPaise = toPaise(existingExpense.paidAmount);
@@ -707,20 +894,22 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                 );
 
                 await ExpenseAllocation.destroy({ where: { expenseId: existingExpense.id }, transaction });
-                await ExpenseAllocation.bulkCreate(
-                    crops.map((crop, idx) => ({
-                        userId: ownerUserId,
-                        expenseId: existingExpense.id,
-                        cropId: crop.id,
-                        farmId: crop.farmId,
-                        farmYearId: crop.farmYearId,
-                        allocatedPct: Number((splitBps[idx] / 100).toFixed(2)),
-                        allocatedAmount: fromPaise(splitPaise[idx]),
-                        areaWeight: crop.areaValue !== null && crop.areaValue !== undefined ? Number(crop.areaValue) : null,
-                        createdBy: actorUserId,
-                    })),
-                    { transaction },
-                );
+                if (hasCrops) {
+                    await ExpenseAllocation.bulkCreate(
+                        crops.map((crop, idx) => ({
+                            userId: ownerUserId,
+                            expenseId: existingExpense.id,
+                            cropId: crop.id,
+                            farmId: crop.farmId,
+                            farmYearId: crop.farmYearId,
+                            allocatedPct: Number((splitBps[idx] / 100).toFixed(2)),
+                            allocatedAmount: fromPaise(splitPaise[idx]),
+                            areaWeight: crop.areaValue !== null && crop.areaValue !== undefined ? Number(crop.areaValue) : null,
+                            createdBy: actorUserId,
+                        })),
+                        { transaction },
+                    );
+                }
 
                 return existingExpense.id;
             }
@@ -750,20 +939,22 @@ export class SettlementService extends SequelizeCommonService<PartnerSettlement>
                 { transaction },
             );
 
-            await ExpenseAllocation.bulkCreate(
-                crops.map((crop, idx) => ({
-                    userId: ownerUserId,
-                    expenseId: created.id,
-                    cropId: crop.id,
-                    farmId: crop.farmId,
-                    farmYearId: crop.farmYearId,
-                    allocatedPct: Number((splitBps[idx] / 100).toFixed(2)),
-                    allocatedAmount: fromPaise(splitPaise[idx]),
-                    areaWeight: crop.areaValue !== null && crop.areaValue !== undefined ? Number(crop.areaValue) : null,
-                    createdBy: actorUserId,
-                })),
-                { transaction },
-            );
+            if (hasCrops) {
+                await ExpenseAllocation.bulkCreate(
+                    crops.map((crop, idx) => ({
+                        userId: ownerUserId,
+                        expenseId: created.id,
+                        cropId: crop.id,
+                        farmId: crop.farmId,
+                        farmYearId: crop.farmYearId,
+                        allocatedPct: Number((splitBps[idx] / 100).toFixed(2)),
+                        allocatedAmount: fromPaise(splitPaise[idx]),
+                        areaWeight: crop.areaValue !== null && crop.areaValue !== undefined ? Number(crop.areaValue) : null,
+                        createdBy: actorUserId,
+                    })),
+                    { transaction },
+                );
+            }
 
             return created.id;
         });

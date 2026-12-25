@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { autoInjectable, delay, inject } from "tsyringe";
-import { HTTP_STATUS } from "../constants/app";
+import { HTTP_STATUS, type SEASON_TYPE } from "../constants/app";
 import { CROP_ERROR_MESSAGES, ERROR_MESSAGES } from "../constants/errorMessages";
 import { CROP_SUCCESS_MESSAGES } from "../constants/successMessages";
 import { ApiError } from "../helpers/apiError";
@@ -43,9 +43,27 @@ export class CropController {
                 throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.INVALID_FARM_YEAR);
             }
 
+            const rawSeasons = Array.isArray(reqData.seasons) && reqData.seasons.length > 0 ? reqData.seasons : reqData.seasonType ? [reqData.seasonType] : [];
+            const normalizedSeasons = Array.from(new Set(rawSeasons)) as SEASON_TYPE[];
+            if (normalizedSeasons.length === 0) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.SEASON_REQUIRED);
+            }
+
+            const cleanParentCropId = normalizeOptionalString(reqData.parentCropId) ?? null;
+            if (cleanParentCropId) {
+                const parentCrop = await this.cropService.findByPk(cleanParentCropId);
+                if (!parentCrop || parentCrop.userId !== targetUserId || parentCrop.farmId !== farm.id || parentCrop.farmYearId !== farmYear.id) {
+                    throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.INVALID_PARENT_CROP);
+                }
+            }
+
             const createPayload: TCropCreationAttributes = {
                 ...reqData,
                 userId: targetUserId,
+                seasonType: reqData.seasonType ?? normalizedSeasons[0],
+                seasons: normalizedSeasons,
+                isIntercrop: Boolean(reqData.isIntercrop) || Boolean(cleanParentCropId),
+                parentCropId: cleanParentCropId,
                 variety: normalizeOptionalString(reqData.variety) ?? null,
                 notes: normalizeOptionalString(reqData.notes) ?? null,
                 areaValue: reqData.areaValue ?? farm.areaValue,
@@ -141,6 +159,35 @@ export class CropController {
                 if (!farmYear || farmYear.userId !== existingRecord.userId) {
                     throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.INVALID_FARM_YEAR);
                 }
+            }
+
+            const effectiveFarmId = updateData.farmId ?? existingRecord.farmId;
+            const effectiveFarmYearId = updateData.farmYearId ?? existingRecord.farmYearId;
+
+            if (Array.isArray(updateData.seasons) && updateData.seasons.length > 0) {
+                const normalizedSeasons = Array.from(new Set(updateData.seasons)) as SEASON_TYPE[];
+                updateData.seasons = normalizedSeasons;
+                updateData.seasonType = updateData.seasonType ?? normalizedSeasons[0];
+            } else if (updateData.seasonType && !updateData.seasons) {
+                updateData.seasons = [updateData.seasonType];
+            }
+
+            if (updateData.parentCropId !== undefined) {
+                const cleanParentCropId = normalizeOptionalString(updateData.parentCropId) ?? null;
+                if (cleanParentCropId) {
+                    if (cleanParentCropId === id) {
+                        throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.INVALID_PARENT_CROP);
+                    }
+                    const parentCrop = await this.cropService.findByPk(cleanParentCropId);
+                    if (!parentCrop || parentCrop.userId !== existingRecord.userId || parentCrop.farmId !== effectiveFarmId || parentCrop.farmYearId !== effectiveFarmYearId) {
+                        throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.INVALID_PARENT_CROP);
+                    }
+                    updateData.isIntercrop = true;
+                }
+                updateData.parentCropId = cleanParentCropId;
+            }
+            if (updateData.isIntercrop === false && updateData.parentCropId === undefined) {
+                updateData.parentCropId = null;
             }
 
             if (updateData.variety !== undefined) {

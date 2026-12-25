@@ -1,0 +1,15 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "D:\\Khedut_app\\logs\\.7893055cd29cd822d04825962c55aaf049e16d85-audit.json",
+    "files": [
+        {
+            "date": 1797869799198,
+            "name": "D:\\Khedut_app\\logs\\application-2026-12-21.log",
+            "hash": "d5db493774d4c9f4de91305f1409d62d0e2d88c63c8d302951ad8ef4d8766a2e"
+        }
+    ],
+    "hashType": "sha256"
+}

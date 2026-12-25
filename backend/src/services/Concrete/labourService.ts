@@ -18,9 +18,9 @@ import {
 } from "../../constants/app";
 import { ERROR_MESSAGES, LABOUR_ERROR_MESSAGES } from "../../constants/errorMessages";
 import { ApiError } from "../../helpers/apiError";
-import { resolveCropAllocationPlan } from "../../helpers/cropAllocationHelper";
+import { resolveCropAllocationPlan, validatePartnerShareOverrides } from "../../helpers/cropAllocationHelper";
 import { computePaymentStatus, fromPaise, toPaise } from "../../helpers/moneyHelper";
-import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder } from "../../helpers/utils";
+import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder, toIsoDateOnly } from "../../helpers/utils";
 import type { ILabourEntryAttributes } from "../../interfaces";
 import { sequelize } from "../../models/psql";
 import { Contact } from "../../models/psql/contactModel";
@@ -95,6 +95,19 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                             },
                         ],
                     },
+                    {
+                        model: Payment,
+                        as: "payments",
+                        required: false,
+                        include: [
+                            {
+                                model: Contact,
+                                as: "partnerContact",
+                                attributes: ["id", "name", "phone", "isSelf"],
+                                required: false,
+                            },
+                        ],
+                    },
                 ],
             },
             {
@@ -147,10 +160,10 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
         if (reqData.startDate !== undefined || reqData.endDate !== undefined) {
             const dateFilter: Record<symbol, string> = {};
             if (reqData.startDate) {
-                dateFilter[Op.gte] = String(reqData.startDate).slice(0, 10);
+                dateFilter[Op.gte] = toIsoDateOnly(reqData.startDate);
             }
             if (reqData.endDate) {
-                dateFilter[Op.lte] = String(reqData.endDate).slice(0, 10);
+                dateFilter[Op.lte] = toIsoDateOnly(reqData.endDate);
             }
             Object.assign(where, { workDate: dateFilter });
         }
@@ -175,7 +188,22 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
         return { where, options };
     }
 
-    private computeLabourTotalPaise(totalAmount?: number | string | null, workerCount?: number | null, days?: number | string | null, rate?: number | string | null): number {
+    private computeEffectiveManDays(workerCount?: number | null, days?: number | string | null, halfDayWorkerCount?: number | null, halfDayCount?: number | string | null): number {
+        const fullWorkers = Math.max(0, Number(workerCount ?? 0));
+        const fullDays = days !== undefined && days !== null && Number(days) > 0 ? Number(days) : fullWorkers > 0 ? 1 : 0;
+        const halfWorkers = Math.max(0, Number(halfDayWorkerCount ?? 0));
+        const halfDays = halfDayCount !== undefined && halfDayCount !== null && Number(halfDayCount) > 0 ? Number(halfDayCount) : halfWorkers > 0 ? 1 : 0;
+        return Number((fullWorkers * fullDays + halfWorkers * halfDays * 0.5).toFixed(3));
+    }
+
+    private computeLabourTotalPaise(
+        totalAmount?: number | string | null,
+        workerCount?: number | null,
+        days?: number | string | null,
+        rate?: number | string | null,
+        halfDayWorkerCount?: number | null,
+        halfDayCount?: number | string | null,
+    ): number {
         if (totalAmount !== undefined && totalAmount !== null) {
             const paise = toPaise(totalAmount);
             if (paise <= 0) {
@@ -185,9 +213,8 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
         }
 
         if (rate !== undefined && rate !== null) {
-            const effectiveWorkers = Math.max(1, Number(workerCount ?? 1));
-            const effectiveDays = days !== undefined && days !== null ? Number(days) : 1;
-            const computed = toPaise(effectiveWorkers * effectiveDays * Number(rate));
+            const manDays = this.computeEffectiveManDays(workerCount, days, halfDayWorkerCount, halfDayCount);
+            const computed = toPaise(manDays * Number(rate));
             if (computed <= 0) {
                 throw new ApiError(HTTP_STATUS.BAD_REQUEST, LABOUR_ERROR_MESSAGES.TOTAL_AMOUNT_REQUIRED);
             }
@@ -203,8 +230,10 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
             throw new ApiError(HTTP_STATUS.UNAUTHORIZED, ERROR_MESSAGES.UNAUTHORIZED);
         }
 
-        const workerCount = Math.max(1, Number(payload.workerCount ?? 1));
-        const totalPaise = this.computeLabourTotalPaise(payload.totalAmount, workerCount, payload.days, payload.rate);
+        const halfDayWorkerCount = Math.max(0, Number(payload.halfDayWorkerCount ?? 0));
+        const halfDayCount = halfDayWorkerCount > 0 ? (payload.halfDayCount !== undefined && payload.halfDayCount !== null && Number(payload.halfDayCount) > 0 ? Number(payload.halfDayCount) : 1) : 0;
+        const workerCount = payload.workerCount !== undefined ? Math.max(0, Number(payload.workerCount)) : halfDayWorkerCount > 0 ? 0 : 1;
+        const totalPaise = this.computeLabourTotalPaise(payload.totalAmount, workerCount, payload.days, payload.rate, halfDayWorkerCount, halfDayCount);
         const paidPaise = toPaise(payload.paidAmount ?? 0);
         if (paidPaise > totalPaise) {
             throw new ApiError(HTTP_STATUS.BAD_REQUEST, LABOUR_ERROR_MESSAGES.PAID_EXCEEDS_TOTAL);
@@ -246,17 +275,30 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                 transaction,
             });
 
+            const validatedShareOverrides =
+                payload.partnerShareOverrides !== undefined
+                    ? await validatePartnerShareOverrides({
+                          overrides: payload.partnerShareOverrides,
+                          ownerUserId: targetOwnerUserId,
+                          invalidContactMsg: LABOUR_ERROR_MESSAGES.INVALID_CONTACT,
+                          sumMismatchMsg: LABOUR_ERROR_MESSAGES.SHARE_OVERRIDES_MUST_TOTAL_100,
+                          transaction,
+                      })
+                    : null;
+
             const labour = await this.create(
                 {
                     userId: targetOwnerUserId,
                     farmYearId: plan.farmYearId,
                     farmId: plan.farmId,
                     contactId: resolvedContactId,
-                    workDate: String(payload.workDate).slice(0, 10),
+                    workDate: toIsoDateOnly(payload.workDate),
                     workTitle: payload.workTitle.trim(),
                     wageType: payload.wageType ?? WAGE_TYPE.DAILY,
                     workerCount,
                     days: payload.days ?? null,
+                    halfDayWorkerCount,
+                    halfDayCount: halfDayWorkerCount > 0 ? halfDayCount : 0,
                     rate: payload.rate ?? null,
                     totalAmount: fromPaise(totalPaise),
                     paidAmount: 0,
@@ -264,6 +306,7 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                     paymentStatus: computePaymentStatus(totalPaise, 0),
                     allocationScope: plan.allocationScope,
                     splitMode: plan.splitMode,
+                    partnerShareOverrides: validatedShareOverrides,
                     notes: normalizeOptionalString(payload.notes) ?? null,
                 },
                 { transaction, userId: actorUserId },
@@ -274,14 +317,17 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                     userId: targetOwnerUserId,
                     farmYearId: plan.farmYearId,
                     farmId: plan.farmId,
-                    expenseDate: String(payload.workDate).slice(0, 10),
+                    expenseDate: toIsoDateOnly(payload.workDate),
                     kind: EXPENSE_KIND.OTHER,
                     category: EXPENSE_CATEGORY.LABOUR,
                     allocationScope: plan.allocationScope,
                     splitMode: plan.splitMode,
                     contactId: resolvedContactId,
                     itemName: payload.workTitle.trim(),
-                    qty: payload.days !== undefined && payload.days !== null ? Number(payload.days) * workerCount : workerCount,
+                    qty: (() => {
+                        const manDays = this.computeEffectiveManDays(workerCount, payload.days, halfDayWorkerCount, halfDayCount);
+                        return manDays > 0 ? manDays : Math.max(1, workerCount + halfDayWorkerCount);
+                    })(),
                     unit: ITEM_UNIT.DAY,
                     rate: payload.rate ?? null,
                     totalAmount: fromPaise(totalPaise),
@@ -291,6 +337,7 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                     source: ENTRY_SOURCE.SYSTEM,
                     refType: EXPENSE_REF_TYPE.LABOUR,
                     refId: labour.id,
+                    partnerShareOverrides: validatedShareOverrides,
                     notes: normalizeOptionalString(payload.notes) ?? null,
                     createdBy: actorUserId,
                 },
@@ -324,7 +371,7 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                         direction: PAYMENT_DIRECTION.OUT,
                         partnerContactId: payload.paidByContactId,
                         amount: fromPaise(paidPaise),
-                        paymentDate: String(payload.workDate).slice(0, 10),
+                        paymentDate: toIsoDateOnly(payload.workDate),
                         paymentMode: payload.paymentMode ?? PAYMENT_MODE.CASH,
                         referenceNo: payload.paymentReferenceNo,
                     },
@@ -378,17 +425,28 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
             const existingWithDetails = await this.findByPk(existing.id, { include: this.addDocsDetails(), transaction });
             const snapshot = existingWithDetails?.toJSON() ?? existing.toJSON();
 
-            const nextWorkerCount = payload.workerCount !== undefined ? Math.max(1, Number(payload.workerCount)) : existing.workerCount;
+            const nextWorkerCount = payload.workerCount !== undefined ? Math.max(0, Number(payload.workerCount)) : existing.workerCount;
             const nextDays = payload.days !== undefined ? payload.days : existing.days;
+            const nextHalfDayWorkerCount = payload.halfDayWorkerCount !== undefined ? Math.max(0, Number(payload.halfDayWorkerCount)) : existing.halfDayWorkerCount;
+            const nextHalfDayCount =
+                nextHalfDayWorkerCount > 0
+                    ? payload.halfDayCount !== undefined
+                        ? payload.halfDayCount !== null && Number(payload.halfDayCount) > 0
+                            ? Number(payload.halfDayCount)
+                            : 1
+                        : existing.halfDayCount !== null && Number(existing.halfDayCount) > 0
+                          ? Number(existing.halfDayCount)
+                          : 1
+                    : 0;
             const nextRate = payload.rate !== undefined ? payload.rate : existing.rate;
             const totalAmountInput =
                 payload.totalAmount !== undefined
                     ? payload.totalAmount
-                    : payload.workerCount !== undefined || payload.days !== undefined || payload.rate !== undefined
+                    : payload.workerCount !== undefined || payload.days !== undefined || payload.halfDayWorkerCount !== undefined || payload.halfDayCount !== undefined || payload.rate !== undefined
                       ? undefined
                       : existing.totalAmount;
 
-            const newTotalPaise = this.computeLabourTotalPaise(totalAmountInput, nextWorkerCount, nextDays, nextRate);
+            const newTotalPaise = this.computeLabourTotalPaise(totalAmountInput, nextWorkerCount, nextDays, nextRate, nextHalfDayWorkerCount, nextHalfDayCount);
 
             const paymentFilters: WhereOptions[] = [{ targetType: PAYMENT_TARGET_TYPE.LABOUR_ENTRY, targetId: existing.id }];
             if (existing.expenseId) {
@@ -497,9 +555,20 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
             }
 
             const paymentStatus = computePaymentStatus(newTotalPaise, actualPaidPaise);
-            const nextWorkDate = payload.workDate !== undefined ? String(payload.workDate).slice(0, 10) : existing.workDate;
+            const nextWorkDate = payload.workDate !== undefined ? toIsoDateOnly(payload.workDate) : existing.workDate;
             const nextWorkTitle = payload.workTitle !== undefined ? payload.workTitle.trim() : existing.workTitle;
             const nextNotes = payload.notes !== undefined ? (normalizeOptionalString(payload.notes) ?? null) : existing.notes;
+
+            const nextPartnerShareOverrides =
+                payload.partnerShareOverrides !== undefined
+                    ? await validatePartnerShareOverrides({
+                          overrides: payload.partnerShareOverrides,
+                          ownerUserId: existing.userId,
+                          invalidContactMsg: LABOUR_ERROR_MESSAGES.INVALID_CONTACT,
+                          sumMismatchMsg: LABOUR_ERROR_MESSAGES.SHARE_OVERRIDES_MUST_TOTAL_100,
+                          transaction,
+                      })
+                    : undefined;
 
             await this.update(
                 { id: existing.id },
@@ -512,6 +581,8 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                     ...(payload.wageType !== undefined ? { wageType: payload.wageType } : {}),
                     workerCount: nextWorkerCount,
                     days: nextDays,
+                    halfDayWorkerCount: nextHalfDayWorkerCount,
+                    halfDayCount: nextHalfDayCount,
                     rate: nextRate,
                     totalAmount: fromPaise(newTotalPaise),
                     paidAmount: fromPaise(actualPaidPaise),
@@ -519,6 +590,7 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                     paymentStatus,
                     allocationScope: nextScope,
                     splitMode: nextSplitMode,
+                    ...(nextPartnerShareOverrides !== undefined ? { partnerShareOverrides: nextPartnerShareOverrides } : {}),
                     notes: nextNotes,
                 },
                 { transaction, userId: actorUserId },
@@ -534,12 +606,16 @@ export class LabourService extends SequelizeCommonService<LabourEntry> implement
                         splitMode: nextSplitMode,
                         contactId: nextContactId,
                         itemName: nextWorkTitle,
-                        qty: nextDays !== undefined && nextDays !== null ? Number(nextDays) * nextWorkerCount : nextWorkerCount,
+                        qty: (() => {
+                            const manDays = this.computeEffectiveManDays(nextWorkerCount, nextDays, nextHalfDayWorkerCount, nextHalfDayCount);
+                            return manDays > 0 ? manDays : Math.max(1, nextWorkerCount + nextHalfDayWorkerCount);
+                        })(),
                         rate: nextRate,
                         totalAmount: fromPaise(newTotalPaise),
                         paidAmount: fromPaise(actualPaidPaise),
                         pendingAmount: fromPaise(newPendingPaise),
                         paymentStatus,
+                        ...(nextPartnerShareOverrides !== undefined ? { partnerShareOverrides: nextPartnerShareOverrides } : {}),
                         notes: nextNotes,
                         updatedBy: actorUserId,
                     },

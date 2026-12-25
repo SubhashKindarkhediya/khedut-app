@@ -9,6 +9,7 @@ export class Crop extends Model<ICropAttributes, TCropCreationAttributes> implem
     declare farmId: string;
     declare farmYearId: string;
     declare seasonType: SEASON_TYPE;
+    declare seasons: SEASON_TYPE[];
     declare cropCode: CROP_TYPE;
     declare cropName: string;
     declare variety: string | null;
@@ -17,6 +18,8 @@ export class Crop extends Model<ICropAttributes, TCropCreationAttributes> implem
     declare sowingDate: string | null;
     declare harvestDate: string | null;
     declare status: CROP_STATUS;
+    declare isIntercrop: boolean;
+    declare parentCropId: string | null;
     declare notes: string | null;
     declare createdBy: string | null;
     declare updatedBy: string | null;
@@ -35,6 +38,7 @@ export class Crop extends Model<ICropAttributes, TCropCreationAttributes> implem
         if (db.FarmYear) {
             Crop.belongsTo(db.FarmYear, { foreignKey: "farmYearId", as: "farmYear" });
         }
+        Crop.belongsTo(Crop, { foreignKey: "parentCropId", as: "parentCrop" });
     }
 
     public static addHooks(_db: Record<string, ModelStatic<Model>>): void {
@@ -70,6 +74,11 @@ export const initCropModel = (sequelize: Sequelize): typeof Crop => {
                 type: DataTypes.STRING,
                 allowNull: true,
                 field: "season_type",
+            },
+            seasons: {
+                type: DataTypes.JSONB,
+                allowNull: false,
+                defaultValue: [],
             },
             cropCode: {
                 type: DataTypes.STRING,
@@ -111,6 +120,17 @@ export const initCropModel = (sequelize: Sequelize): typeof Crop => {
                 type: DataTypes.STRING,
                 allowNull: true,
                 defaultValue: CROP_STATUS.ACTIVE,
+            },
+            isIntercrop: {
+                type: DataTypes.BOOLEAN,
+                allowNull: false,
+                defaultValue: false,
+                field: "is_intercrop",
+            },
+            parentCropId: {
+                type: DataTypes.UUID,
+                allowNull: true,
+                field: "parent_crop_id",
             },
             notes: {
                 type: DataTypes.TEXT,

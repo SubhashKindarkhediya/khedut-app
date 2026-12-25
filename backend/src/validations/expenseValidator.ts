@@ -9,6 +9,11 @@ const allocationInputItemSchema = Joi.object({
     allocatedAmount: Joi.number().positive().precision(2).optional(),
 });
 
+const partnerShareOverrideItemSchema = Joi.object({
+    contactId: uuidValidator(true),
+    sharePct: Joi.number().min(0).max(100).precision(2).required(),
+});
+
 const expenseBaseSchema = Joi.object<
     TExpenseCreatePayload & {
         id?: string;
@@ -48,7 +53,9 @@ const expenseBaseSchema = Joi.object<
     paymentReferenceNo: Joi.string().trim().max(120).allow("", null).optional(),
     paymentStatus: enumFieldAlternatives(PAYMENT_STATUS),
     source: enumFieldAlternatives(ENTRY_SOURCE),
+    partnerShareOverrides: Joi.array().items(partnerShareOverrideItemSchema).min(1).allow(null).optional(),
     attachmentUrl: Joi.string().trim().max(500).allow("", null).optional(),
+    attachmentUrls: Joi.array().items(Joi.string().trim().max(500)).max(10).allow(null).optional(),
     notes: Joi.string().trim().max(1000).allow("", null).optional(),
     startDate: Joi.date().iso().optional(),
     endDate: Joi.date().iso().optional(),

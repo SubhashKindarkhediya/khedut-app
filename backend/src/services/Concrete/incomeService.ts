@@ -15,9 +15,9 @@ import {
 } from "../../constants/app";
 import { ERROR_MESSAGES, INCOME_ERROR_MESSAGES } from "../../constants/errorMessages";
 import { ApiError } from "../../helpers/apiError";
-import { computeExactTotalPaise, resolveCropAllocationPlan } from "../../helpers/cropAllocationHelper";
+import { computeExactTotalPaise, resolveCropAllocationPlan, validatePartnerShareOverrides } from "../../helpers/cropAllocationHelper";
 import { computePaymentStatus, fromPaise, toPaise } from "../../helpers/moneyHelper";
-import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder } from "../../helpers/utils";
+import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder, resolveAttachmentFields, toIsoDateOnly } from "../../helpers/utils";
 import type { IIncomeAttributes } from "../../interfaces";
 import { sequelize } from "../../models/psql";
 import { Contact } from "../../models/psql/contactModel";
@@ -141,10 +141,10 @@ export class IncomeService extends SequelizeCommonService<Income> implements IIn
         if (reqData.startDate !== undefined || reqData.endDate !== undefined) {
             const dateFilter: Record<symbol, string> = {};
             if (reqData.startDate) {
-                dateFilter[Op.gte] = String(reqData.startDate).slice(0, 10);
+                dateFilter[Op.gte] = toIsoDateOnly(reqData.startDate);
             }
             if (reqData.endDate) {
-                dateFilter[Op.lte] = String(reqData.endDate).slice(0, 10);
+                dateFilter[Op.lte] = toIsoDateOnly(reqData.endDate);
             }
             Object.assign(where, { incomeDate: dateFilter });
         }
@@ -218,12 +218,23 @@ export class IncomeService extends SequelizeCommonService<Income> implements IIn
                 transaction,
             });
 
+            const validatedShareOverrides =
+                payload.partnerShareOverrides !== undefined
+                    ? await validatePartnerShareOverrides({
+                          overrides: payload.partnerShareOverrides,
+                          ownerUserId: targetOwnerUserId,
+                          invalidContactMsg: INCOME_ERROR_MESSAGES.INVALID_CONTACT,
+                          sumMismatchMsg: INCOME_ERROR_MESSAGES.SHARE_OVERRIDES_MUST_TOTAL_100,
+                          transaction,
+                      })
+                    : null;
+
             const income = await this.create(
                 {
                     userId: targetOwnerUserId,
                     farmYearId: plan.farmYearId,
                     farmId: plan.farmId,
-                    incomeDate: String(payload.incomeDate).slice(0, 10),
+                    incomeDate: toIsoDateOnly(payload.incomeDate),
                     kind,
                     category: payload.category ?? INCOME_CATEGORY.CROP_SALE,
                     allocationScope: plan.allocationScope,
@@ -238,7 +249,8 @@ export class IncomeService extends SequelizeCommonService<Income> implements IIn
                     pendingAmount: fromPaise(totalPaise),
                     paymentStatus: computePaymentStatus(totalPaise, 0),
                     source: payload.source ?? ENTRY_SOURCE.MANUAL,
-                    attachmentUrl: normalizeOptionalString(payload.attachmentUrl) ?? null,
+                    partnerShareOverrides: validatedShareOverrides,
+                    ...(resolveAttachmentFields(payload.attachmentUrls, payload.attachmentUrl) ?? { attachmentUrl: null, attachmentUrls: [] }),
                     notes: normalizeOptionalString(payload.notes) ?? null,
                 },
                 { transaction, userId: actorUserId },
@@ -269,7 +281,7 @@ export class IncomeService extends SequelizeCommonService<Income> implements IIn
                         direction: PAYMENT_DIRECTION.IN,
                         partnerContactId: payload.receivedByContactId,
                         amount: fromPaise(receivedPaise),
-                        paymentDate: String(payload.incomeDate).slice(0, 10),
+                        paymentDate: toIsoDateOnly(payload.incomeDate),
                         paymentMode: payload.paymentMode ?? PAYMENT_MODE.CASH,
                         referenceNo: payload.paymentReferenceNo,
                     },
@@ -426,12 +438,23 @@ export class IncomeService extends SequelizeCommonService<Income> implements IIn
                 }
             }
 
+            const nextPartnerShareOverrides =
+                payload.partnerShareOverrides !== undefined
+                    ? await validatePartnerShareOverrides({
+                          overrides: payload.partnerShareOverrides,
+                          ownerUserId: existing.userId,
+                          invalidContactMsg: INCOME_ERROR_MESSAGES.INVALID_CONTACT,
+                          sumMismatchMsg: INCOME_ERROR_MESSAGES.SHARE_OVERRIDES_MUST_TOTAL_100,
+                          transaction,
+                      })
+                    : undefined;
+
             await this.update(
                 { id: existing.id },
                 {
                     farmYearId: nextFarmYearId,
                     farmId: nextFarmId,
-                    ...(payload.incomeDate !== undefined ? { incomeDate: String(payload.incomeDate).slice(0, 10) } : {}),
+                    ...(payload.incomeDate !== undefined ? { incomeDate: toIsoDateOnly(payload.incomeDate) } : {}),
                     kind: nextKind,
                     ...(payload.category !== undefined ? { category: payload.category } : {}),
                     allocationScope: nextScope,
@@ -445,7 +468,8 @@ export class IncomeService extends SequelizeCommonService<Income> implements IIn
                     receivedAmount: fromPaise(actualReceivedPaise),
                     pendingAmount: fromPaise(newPendingPaise),
                     paymentStatus: computePaymentStatus(newTotalPaise, actualReceivedPaise),
-                    ...(payload.attachmentUrl !== undefined ? { attachmentUrl: normalizeOptionalString(payload.attachmentUrl) ?? null } : {}),
+                    ...(nextPartnerShareOverrides !== undefined ? { partnerShareOverrides: nextPartnerShareOverrides } : {}),
+                    ...(resolveAttachmentFields(payload.attachmentUrls, payload.attachmentUrl) ?? {}),
                     ...(payload.notes !== undefined ? { notes: normalizeOptionalString(payload.notes) ?? null } : {}),
                 },
                 { transaction, userId: actorUserId },

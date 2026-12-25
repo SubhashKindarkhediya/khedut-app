@@ -14,6 +14,7 @@ const baseReportFilterSchema = Joi.object({
 const pendingDuesSchema = Joi.object({
     userId: uuidValidator(),
     farmYearId: uuidValidator().allow("", null),
+    farmId: uuidValidator().allow("", null),
     contactId: uuidValidator().allow("", null),
 });
 

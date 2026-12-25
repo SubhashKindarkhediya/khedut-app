@@ -127,6 +127,19 @@ const userFarmMetaSchema = new Schema<IUserFarmMetaDocument>(
             min: 0,
             max: 100,
         },
+        categoryExpenseShares: {
+            type: Schema.Types.Mixed,
+            default: () => ({}),
+        },
+        allocatedAreaValue: {
+            type: Number,
+            default: null,
+            min: 0,
+        },
+        cropIds: {
+            type: [String],
+            default: () => [],
+        },
         joiningDate: {
             type: Date,
             default: null,

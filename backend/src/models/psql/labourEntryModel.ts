@@ -1,6 +1,6 @@
 import { DataTypes, Model, type ModelStatic, type Sequelize } from "sequelize";
 import { EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, PAYMENT_STATUS, PAYMENT_TARGET_TYPE, WAGE_TYPE } from "../../constants/app";
-import type { ILabourEntryAttributes } from "../../interfaces";
+import type { ILabourEntryAttributes, IPartnerShareOverrideItem } from "../../interfaces";
 import type { TLabourEntryCreationAttributes } from "../../types";
 
 export class LabourEntry extends Model<ILabourEntryAttributes, TLabourEntryCreationAttributes> implements ILabourEntryAttributes {
@@ -15,6 +15,8 @@ export class LabourEntry extends Model<ILabourEntryAttributes, TLabourEntryCreat
     declare wageType: WAGE_TYPE;
     declare workerCount: number;
     declare days: number | string | null;
+    declare halfDayWorkerCount: number;
+    declare halfDayCount: number | string | null;
     declare rate: number | string | null;
     declare totalAmount: number | string;
     declare paidAmount: number | string;
@@ -22,6 +24,7 @@ export class LabourEntry extends Model<ILabourEntryAttributes, TLabourEntryCreat
     declare paymentStatus: PAYMENT_STATUS;
     declare allocationScope: EXPENSE_ALLOCATION_SCOPE;
     declare splitMode: EXPENSE_SPLIT_MODE;
+    declare partnerShareOverrides: IPartnerShareOverrideItem[] | null;
     declare notes: string | null;
     declare createdBy: string | null;
     declare updatedBy: string | null;
@@ -121,6 +124,18 @@ export const initLabourEntryModel = (sequelize: Sequelize): typeof LabourEntry =
                 type: DataTypes.DECIMAL(8, 2),
                 allowNull: true,
             },
+            halfDayWorkerCount: {
+                type: DataTypes.INTEGER,
+                allowNull: false,
+                defaultValue: 0,
+                field: "half_day_worker_count",
+            },
+            halfDayCount: {
+                type: DataTypes.DECIMAL(8, 2),
+                allowNull: true,
+                defaultValue: 0,
+                field: "half_day_count",
+            },
             rate: {
                 type: DataTypes.DECIMAL(14, 2),
                 allowNull: true,
@@ -159,6 +174,12 @@ export const initLabourEntryModel = (sequelize: Sequelize): typeof LabourEntry =
                 allowNull: true,
                 defaultValue: EXPENSE_SPLIT_MODE.FULL,
                 field: "split_mode",
+            },
+            partnerShareOverrides: {
+                type: DataTypes.JSONB,
+                allowNull: true,
+                defaultValue: null,
+                field: "partner_share_overrides",
             },
             notes: {
                 type: DataTypes.TEXT,

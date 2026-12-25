@@ -1,5 +1,6 @@
 import type { Optional } from "sequelize";
 import type { CONTACT_TYPE, ENTRY_SOURCE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, INCOME_CATEGORY, INCOME_KIND, ITEM_UNIT, PAYMENT_MODE } from "../constants/app";
+import type { IPartnerShareOverrideItem } from "../interfaces/expenseInterface";
 import type { IIncomeAllocationAttributes, IIncomeAttributes } from "../interfaces/incomeInterface";
 
 export type TIncomeCreationAttributes = Optional<
@@ -16,7 +17,9 @@ export type TIncomeCreationAttributes = Optional<
     | "pendingAmount"
     | "paymentStatus"
     | "source"
+    | "partnerShareOverrides"
     | "attachmentUrl"
+    | "attachmentUrls"
     | "notes"
     | "createdBy"
     | "updatedBy"
@@ -60,7 +63,9 @@ export type TIncomeCreatePayload = {
     paymentMode?: PAYMENT_MODE;
     paymentReferenceNo?: string | null;
     source?: ENTRY_SOURCE;
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     attachmentUrl?: string | null;
+    attachmentUrls?: string[] | null;
     notes?: string | null;
 };
 
@@ -86,6 +91,8 @@ export type TIncomeUpdatePayload = {
     unit?: ITEM_UNIT | null;
     rate?: number | null;
     totalAmount?: number;
+    partnerShareOverrides?: IPartnerShareOverrideItem[] | null;
     attachmentUrl?: string | null;
+    attachmentUrls?: string[] | null;
     notes?: string | null;
 };

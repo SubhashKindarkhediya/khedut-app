@@ -1,6 +1,6 @@
 import { DataTypes, Model, type ModelStatic, type Sequelize } from "sequelize";
 import { ENTRY_SOURCE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, INCOME_CATEGORY, INCOME_KIND, type ITEM_UNIT, PAYMENT_STATUS, PAYMENT_TARGET_TYPE } from "../../constants/app";
-import type { IIncomeAttributes } from "../../interfaces";
+import type { IIncomeAttributes, IPartnerShareOverrideItem } from "../../interfaces";
 import type { TIncomeCreationAttributes } from "../../types";
 
 export class Income extends Model<IIncomeAttributes, TIncomeCreationAttributes> implements IIncomeAttributes {
@@ -23,7 +23,9 @@ export class Income extends Model<IIncomeAttributes, TIncomeCreationAttributes> 
     declare pendingAmount: number | string;
     declare paymentStatus: PAYMENT_STATUS;
     declare source: ENTRY_SOURCE;
+    declare partnerShareOverrides: IPartnerShareOverrideItem[] | null;
     declare attachmentUrl: string | null;
+    declare attachmentUrls: string[];
     declare notes: string | null;
     declare createdBy: string | null;
     declare updatedBy: string | null;
@@ -163,10 +165,22 @@ export const initIncomeModel = (sequelize: Sequelize): typeof Income => {
                 allowNull: true,
                 defaultValue: ENTRY_SOURCE.MANUAL,
             },
+            partnerShareOverrides: {
+                type: DataTypes.JSONB,
+                allowNull: true,
+                defaultValue: null,
+                field: "partner_share_overrides",
+            },
             attachmentUrl: {
                 type: DataTypes.STRING,
                 allowNull: true,
                 field: "attachment_url",
+            },
+            attachmentUrls: {
+                type: DataTypes.JSONB,
+                allowNull: false,
+                defaultValue: [],
+                field: "attachment_urls",
             },
             notes: {
                 type: DataTypes.TEXT,

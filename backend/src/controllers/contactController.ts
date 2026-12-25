@@ -7,6 +7,12 @@ import { CONTACT_SUCCESS_MESSAGES } from "../constants/successMessages";
 import { ApiError } from "../helpers/apiError";
 import { isAdminUser, normalizeOptionalString, sendSuccessResponse } from "../helpers/utils";
 import type { IContactAttributes } from "../interfaces";
+import { UserFarmMetaModel } from "../models/mongodb/userFarmMetaModel";
+import { Expense } from "../models/psql/expenseModel";
+import { Income } from "../models/psql/incomeModel";
+import { LabourEntry } from "../models/psql/labourEntryModel";
+import { Payment } from "../models/psql/paymentModel";
+import { PartnerSettlement } from "../models/psql/settlementModel";
 import { ContactService } from "../services/Concrete/contactService";
 import type { IContactService } from "../services/Contracts/IContactService";
 import type { TContactCreationAttributes, TContactUpdateAttributes, TFilterReqData } from "../types";
@@ -72,6 +78,9 @@ export class ContactController {
 
             if (!isAdminUser(req)) {
                 reqData.userId = req.user?.id;
+                if (reqData.isSelf === undefined) {
+                    reqData.isSelf = false;
+                }
             }
 
             const { where, options } = this.contactService.getFilter(reqData);
@@ -88,6 +97,9 @@ export class ContactController {
 
             if (!isAdminUser(req)) {
                 reqData.userId = req.user?.id;
+                if (reqData.isSelf === undefined) {
+                    reqData.isSelf = false;
+                }
             }
 
             const { where, options } = this.contactService.getFilter(reqData);
@@ -182,6 +194,29 @@ export class ContactController {
 
             if (existingRecord.isSelf) {
                 throw new ApiError(HTTP_STATUS.BAD_REQUEST, CONTACT_ERROR_MESSAGES.CANNOT_DELETE_SELF);
+            }
+
+            const [expenseRef, incomeRef, labourRef, paymentRef, settlementRef, metaRef] = await Promise.all([
+                Expense.findOne({ where: { contactId: reqData.id }, attributes: ["id"] }),
+                Income.findOne({ where: { contactId: reqData.id }, attributes: ["id"] }),
+                LabourEntry.findOne({ where: { contactId: reqData.id }, attributes: ["id"] }),
+                Payment.findOne({
+                    where: {
+                        [Op.or]: [{ counterpartyContactId: reqData.id }, { partnerContactId: reqData.id }],
+                    },
+                    attributes: ["id"],
+                }),
+                PartnerSettlement.findOne({
+                    where: {
+                        [Op.or]: [{ fromContactId: reqData.id }, { toContactId: reqData.id }],
+                    },
+                    attributes: ["id"],
+                }),
+                UserFarmMetaModel.findOne({ contactId: reqData.id }).select("_id").lean(),
+            ]);
+
+            if (expenseRef || incomeRef || labourRef || paymentRef || settlementRef || metaRef) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, CONTACT_ERROR_MESSAGES.HAS_LINKED_RECORDS);
             }
 
             const deletedCount = await this.contactService.delete(

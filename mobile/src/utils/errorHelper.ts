@@ -25,3 +25,23 @@ export const extractApiErrorMessage = (error: unknown, fallback = "Something wen
 
     return fallback;
 };
+
+/**
+ * Recursively finds the first string error message inside React Hook Form FieldErrors.
+ */
+export const extractFirstFormError = (errorsObj: unknown): string | null => {
+    if (!errorsObj || typeof errorsObj !== "object") {
+        return null;
+    }
+    const record = errorsObj as Record<string, unknown>;
+    if (typeof record.message === "string" && record.message.trim().length > 0) {
+        return record.message.trim();
+    }
+    for (const value of Object.values(record)) {
+        const nested = extractFirstFormError(value);
+        if (nested) {
+            return nested;
+        }
+    }
+    return null;
+};

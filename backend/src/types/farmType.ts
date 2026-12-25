@@ -14,6 +14,7 @@ export type TFarmCreationAttributes = Optional<
     | "surveyNo"
     | "khataNo"
     | "notes"
+    | "closedFarmYearIds"
     | "status"
     | "createdBy"
     | "updatedBy"

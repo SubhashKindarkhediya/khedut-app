@@ -10,7 +10,7 @@ import {
     PAYMENT_STATUS,
     PAYMENT_TARGET_TYPE,
 } from "../../constants/app";
-import type { IExpenseAttributes } from "../../interfaces";
+import type { IExpenseAttributes, IPartnerShareOverrideItem } from "../../interfaces";
 import type { TExpenseCreationAttributes } from "../../types";
 
 export class Expense extends Model<IExpenseAttributes, TExpenseCreationAttributes> implements IExpenseAttributes {
@@ -35,7 +35,9 @@ export class Expense extends Model<IExpenseAttributes, TExpenseCreationAttribute
     declare source: ENTRY_SOURCE;
     declare refType: EXPENSE_REF_TYPE | null;
     declare refId: string | null;
+    declare partnerShareOverrides: IPartnerShareOverrideItem[] | null;
     declare attachmentUrl: string | null;
+    declare attachmentUrls: string[];
     declare notes: string | null;
     declare createdBy: string | null;
     declare updatedBy: string | null;
@@ -184,10 +186,22 @@ export const initExpenseModel = (sequelize: Sequelize): typeof Expense => {
                 allowNull: true,
                 field: "ref_id",
             },
+            partnerShareOverrides: {
+                type: DataTypes.JSONB,
+                allowNull: true,
+                defaultValue: null,
+                field: "partner_share_overrides",
+            },
             attachmentUrl: {
                 type: DataTypes.STRING,
                 allowNull: true,
                 field: "attachment_url",
+            },
+            attachmentUrls: {
+                type: DataTypes.JSONB,
+                allowNull: false,
+                defaultValue: [],
+                field: "attachment_urls",
             },
             notes: {
                 type: DataTypes.TEXT,

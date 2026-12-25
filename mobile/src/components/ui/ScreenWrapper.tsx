@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SPACING } from "../../constants";
 
 interface IScreenWrapperProps {
     children: ReactNode;
+    footer?: ReactNode;
     scrollable?: boolean;
     padded?: boolean;
     style?: ViewStyle;
     contentContainerStyle?: ViewStyle;
 }
 
-export const ScreenWrapper = ({ children, scrollable = false, padded = true, style, contentContainerStyle }: IScreenWrapperProps) => {
+export const ScreenWrapper = ({ children, footer, scrollable = false, padded = true, style, contentContainerStyle }: IScreenWrapperProps) => {
+    const insets = useSafeAreaInsets();
     const paddingStyle = padded ? styles.padded : undefined;
 
     return (
@@ -29,6 +31,8 @@ export const ScreenWrapper = ({ children, scrollable = false, padded = true, sty
                 ) : (
                     <View style={[styles.flex, paddingStyle, contentContainerStyle]}>{children}</View>
                 )}
+
+                {footer ? <View style={[styles.footerContainer, { paddingBottom: Math.max(insets.bottom, SPACING.md) }]}>{footer}</View> : null}
             </KeyboardAvoidingView>
         </SafeAreaView>
     );
@@ -48,5 +52,17 @@ const styles = StyleSheet.create({
     scrollContent: {
         flexGrow: 1,
         paddingBottom: SPACING.xl,
+    },
+    footerContainer: {
+        backgroundColor: COLORS.surface,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.border,
+        paddingHorizontal: SPACING.lg,
+        paddingTop: SPACING.sm + 2,
+        shadowColor: "#1F2937",
+        shadowOffset: { width: 0, height: -2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+        elevation: 6,
     },
 });

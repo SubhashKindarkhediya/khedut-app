@@ -7,6 +7,7 @@ export interface ICropAttributes extends commonAttributes {
     farmId: string;
     farmYearId: string;
     seasonType: SEASON_TYPE;
+    seasons: SEASON_TYPE[];
     cropCode: CROP_TYPE;
     cropName: string;
     variety?: string | null;
@@ -15,5 +16,7 @@ export interface ICropAttributes extends commonAttributes {
     sowingDate?: string | null;
     harvestDate?: string | null;
     status: CROP_STATUS;
+    isIntercrop: boolean;
+    parentCropId?: string | null;
     notes?: string | null;
 }

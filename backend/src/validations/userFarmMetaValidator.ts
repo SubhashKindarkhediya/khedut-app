@@ -1,8 +1,8 @@
 import Joi from "joi";
-import { COMMON_STATUS, CONTACT_TYPE, LEASE_INSTALLMENT_STATUS, META_APPROVAL_STATUS, META_MEMBER_TYPE, META_RECORD_TYPE } from "../constants/app";
+import { COMMON_STATUS, CONTACT_TYPE, EXPENSE_CATEGORY, LEASE_INSTALLMENT_STATUS, META_APPROVAL_STATUS, META_MEMBER_TYPE, META_RECORD_TYPE } from "../constants/app";
 import { enumFieldAlternatives, mobileValidator, objectIdValidator, uuidValidator } from "../helpers/joiCommonValidator";
 import { BaseValidator } from "../helpers/joiSchemaBuilder";
-import type { TUserFarmMetaContextQuery, TUserFarmMetaCreatePayload, TUserFarmMetaStatusUpdatePayload, TUserFarmMetaTransferPayload } from "../types";
+import type { TUserFarmMetaCarryForwardPayload, TUserFarmMetaContextQuery, TUserFarmMetaCreatePayload, TUserFarmMetaStatusUpdatePayload, TUserFarmMetaTransferPayload } from "../types";
 import { BaseCrudValidator } from "./commandValidator";
 
 const metaDocumentItemSchema = Joi.object({
@@ -31,6 +31,8 @@ const leaseDetailsSchema = Joi.object({
     notes: Joi.string().trim().max(1000).allow("", null).optional(),
 });
 
+const categoryExpenseSharesSchema = Joi.object().pattern(Joi.string().valid(...Object.values(EXPENSE_CATEGORY)), Joi.number().min(0).max(100).precision(2));
+
 const userFarmMetaBaseSchema = Joi.object<TUserFarmMetaCreatePayload & { id?: string; memberCode?: string; transferredFromMetaId?: string }>({
     id: objectIdValidator(),
     ownerUserId: uuidValidator(),
@@ -52,6 +54,10 @@ const userFarmMetaBaseSchema = Joi.object<TUserFarmMetaCreatePayload & { id?: st
     isActive: enumFieldAlternatives(COMMON_STATUS),
     expenseSharePct: Joi.number().min(0).max(100).precision(2).optional(),
     incomeSharePct: Joi.number().min(0).max(100).precision(2).optional(),
+    categoryExpenseShares: categoryExpenseSharesSchema.optional(),
+    allocatedAreaValue: Joi.number().positive().allow(null).optional(),
+    cropIds: Joi.array().items(uuidValidator()).unique().allow(null).optional(),
+    autoSyncOwnerShare: Joi.boolean().optional(),
     joiningDate: Joi.date().iso().allow(null).optional(),
     endDate: Joi.date().iso().allow(null).optional(),
     transferredFromMetaId: objectIdValidator().allow(null),
@@ -78,6 +84,21 @@ const transferSchema = Joi.object<TUserFarmMetaTransferPayload>({
     markOldLeft: Joi.boolean().default(true),
     targetStatus: enumFieldAlternatives(META_APPROVAL_STATUS).default(META_APPROVAL_STATUS.ACCEPTED),
     resetLeaseInstallments: Joi.boolean().default(true),
+});
+
+const carryForwardSchema = Joi.object<TUserFarmMetaCarryForwardPayload>({
+    sourceFarmYearId: uuidValidator().allow("", null),
+    targetFarmYearId: uuidValidator(true),
+    farms: Joi.array()
+        .items(
+            Joi.object({
+                farmId: uuidValidator(true),
+                keepOpen: Joi.boolean().required(),
+                copyMembers: Joi.boolean().default(true),
+            }),
+        )
+        .min(1)
+        .required(),
 });
 
 const contextQuerySchema = Joi.object<TUserFarmMetaContextQuery>({
@@ -119,6 +140,7 @@ class UserFarmMetaCrudValidator extends BaseCrudValidator<TUserFarmMetaCreatePay
 
     statusUpdateValidator = BaseValidator.middleware(statusUpdateSchema);
     transferValidator = BaseValidator.middleware(transferSchema);
+    carryForwardValidator = BaseValidator.middleware(carryForwardSchema);
     getByUserAndFarmValidator = BaseValidator.middleware(contextQuerySchema);
 }
 

@@ -11,6 +11,7 @@ router.get("/", farmValidator.getAllValidator, farmController.getAll);
 router.get("/:id", farmValidator.getByIdValidator, farmController.getById);
 router.post("/", farmValidator.createValidator, farmController.create);
 router.put("/:id", farmValidator.updateValidator, farmController.update);
+router.patch("/:id/yearStatus", farmValidator.yearStatusValidator, farmController.updateYearStatus);
 router.delete("/:id", farmValidator.deleteValidator, farmController.delete);
 
 export default router;
