@@ -3,14 +3,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, CheckCircle2, ChevronDown, ChevronRight, LandPlot, Phone, Search, UserCheck, Wallet, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, FlatList, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScreenWrapper } from "@/components/ui";
+import { ActivityIndicator, FlatList, Keyboard, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScreenWrapper, ViewingOldYearBanner, VoiceMicButton } from "@/components/ui";
 import { COLORS, EXPENSE_REF_TYPE, FONT_SIZES, PAYMENT_DIRECTION, PAYMENT_TARGET_TYPE, RADIUS, ROUTES, SPACING, TOUCH_TARGET } from "@/constants";
 import { PaymentModal } from "@/modules/farming/PaymentModal";
 import { farmService, reportService } from "@/services";
 import { useAppStore } from "@/store";
 import type { IPendingPartyGroup, IPendingPayItem, IPendingReceiveItem } from "@/types";
-import { extractApiErrorMessage, formatDisplayDate, formatRupees } from "@/utils";
+import { extractApiErrorMessage, formatDisplayDate, formatRupees, getOpenFarmsForYear } from "@/utils";
 
 type TDuesTab = "RECEIVE" | "PAY";
 
@@ -26,6 +27,7 @@ interface IActivePaymentState {
 
 export default function PendingDuesScreen() {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
     const activeFarmYear = useAppStore((state) => state.activeFarmYear);
     const { defaultFarmId, defaultTab } = useLocalSearchParams<{ defaultFarmId?: string; defaultTab?: TDuesTab }>();
 
@@ -67,6 +69,7 @@ export default function PendingDuesScreen() {
         }
     }, [dues]);
 
+    const openFarms = useMemo(() => getOpenFarmsForYear(farms, activeFarmYear?.id), [farms, activeFarmYear?.id]);
     const farmNameById = useMemo(() => new Map(farms.map((f) => [f.id, f.name])), [farms]);
     const selectedFarmLabel = selectedFarmId === "ALL" ? t("khetiHub.allFarms") : farmNameById.get(selectedFarmId) || t("khetiHub.allFarms");
 
@@ -116,6 +119,12 @@ export default function PendingDuesScreen() {
 
     const totals = dues?.totals ?? { totalToPay: 0, totalToReceive: 0, netPendingBalance: 0 };
     const isNetPositive = totals.netPendingBalance >= 0;
+    const hasActiveFilters = selectedFarmId !== "ALL" || searchText.trim().length > 0;
+
+    const clearAllFilters = () => {
+        setSelectedFarmId("ALL");
+        setSearchText("");
+    };
 
     const handleCallPhone = (phone: string) => {
         void Linking.openURL(`tel:${phone}`);
@@ -270,6 +279,10 @@ export default function PendingDuesScreen() {
                 <FarmYearSwitcher />
             </View>
 
+            <View style={styles.bannerWrap}>
+                <ViewingOldYearBanner />
+            </View>
+
             {/* Summary Strip */}
             <View style={styles.summaryStrip}>
                 <View style={styles.summaryCol}>
@@ -311,9 +324,16 @@ export default function PendingDuesScreen() {
                                 <X size={15} color={COLORS.textMuted} />
                             </Pressable>
                         ) : null}
+                        <VoiceMicButton value={searchText} onChangeText={setSearchText} />
                     </View>
 
-                    <Pressable onPress={() => setFarmModalOpen(true)} style={[styles.farmTrigger, selectedFarmId !== "ALL" && styles.farmTriggerActive]}>
+                    <Pressable
+                        onPress={() => {
+                            Keyboard.dismiss();
+                            setFarmModalOpen(true);
+                        }}
+                        style={[styles.farmTrigger, selectedFarmId !== "ALL" && styles.farmTriggerActive]}
+                    >
                         <LandPlot size={14} color={selectedFarmId !== "ALL" ? COLORS.primary : COLORS.textSecondary} />
                         <Text style={[styles.farmTriggerText, selectedFarmId !== "ALL" && styles.farmTriggerTextActive]} numberOfLines={1}>
                             {selectedFarmLabel}
@@ -337,6 +357,15 @@ export default function PendingDuesScreen() {
                         </Text>
                     </Pressable>
                 </View>
+
+                {hasActiveFilters ? (
+                    <View style={styles.activeFilterStrip}>
+                        <Pressable onPress={clearAllFilters} style={styles.clearFilterPill} hitSlop={6}>
+                            <X size={12} color={COLORS.primary} />
+                            <Text style={styles.clearFilterText}>{t("actions.clear")}</Text>
+                        </Pressable>
+                    </View>
+                ) : null}
             </View>
 
             {isLoading ? (
@@ -355,7 +384,8 @@ export default function PendingDuesScreen() {
                 <FlatList
                     data={currentGroups as Array<IPendingPartyGroup<IPendingReceiveItem | IPendingPayItem>>}
                     keyExtractor={(item, idx) => item.contactId || `unassigned-${idx}`}
-                    contentContainerStyle={styles.listContent}
+                    contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(insets.bottom, SPACING.xxl) }]}
+                    keyboardShouldPersistTaps="handled"
                     onRefresh={() => {
                         void refetch();
                     }}
@@ -372,6 +402,7 @@ export default function PendingDuesScreen() {
                             </View>
                             <Text style={styles.emptyTitle}>{activeTab === "RECEIVE" ? t("pendingDues.emptyReceiveTitle") : t("pendingDues.emptyPayTitle")}</Text>
                             <Text style={styles.emptySubtitle}>{activeTab === "RECEIVE" ? t("pendingDues.emptyReceiveSubtitle") : t("pendingDues.emptyPaySubtitle")}</Text>
+                            {hasActiveFilters ? <AppButton title={t("actions.clear")} variant="outline" onPress={clearAllFilters} style={styles.emptyBtn} /> : null}
                         </AppCard>
                     }
                 />
@@ -380,7 +411,7 @@ export default function PendingDuesScreen() {
             <Modal visible={farmModalOpen} transparent animationType="slide" onRequestClose={() => setFarmModalOpen(false)}>
                 <View style={styles.modalBackdrop}>
                     <Pressable style={StyleSheet.absoluteFill} onPress={() => setFarmModalOpen(false)} />
-                    <View style={styles.modalSheet}>
+                    <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}>
                         <View style={styles.dragHandle} />
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>{t("khetiHub.selectFarm")}</Text>
@@ -390,7 +421,7 @@ export default function PendingDuesScreen() {
                         </View>
 
                         <FlatList
-                            data={[{ id: "ALL", name: t("khetiHub.allFarms") }, ...farms.map((f) => ({ id: f.id, name: f.name }))]}
+                            data={[{ id: "ALL", name: t("khetiHub.allFarms") }, ...openFarms.map((f) => ({ id: f.id, name: f.name }))]}
                             keyExtractor={(item) => item.id}
                             renderItem={({ item }) => {
                                 const isSelected = selectedFarmId === item.id;
@@ -457,16 +488,19 @@ const styles = StyleSheet.create({
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
+    bannerWrap: {
+        paddingHorizontal: SPACING.md,
+    },
     summaryStrip: {
         flexDirection: "row",
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
         marginHorizontal: SPACING.md,
         marginTop: SPACING.xs,
-        marginBottom: SPACING.sm,
-        paddingVertical: SPACING.sm + 2,
+        marginBottom: SPACING.xs + 2,
+        paddingVertical: SPACING.sm,
     },
     summaryCol: {
         flex: 1,
@@ -491,7 +525,7 @@ const styles = StyleSheet.create({
     filtersContainer: {
         paddingHorizontal: SPACING.md,
         gap: SPACING.xs + 2,
-        marginBottom: SPACING.sm,
+        marginBottom: SPACING.xs + 2,
     },
     searchFarmRow: {
         flexDirection: "row",
@@ -507,7 +541,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: COLORS.border,
         paddingHorizontal: SPACING.sm + 2,
-        height: TOUCH_TARGET.smallHeight,
+        height: 40,
     },
     searchInput: {
         flex: 1,
@@ -524,7 +558,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: COLORS.border,
         paddingHorizontal: SPACING.sm + 2,
-        height: TOUCH_TARGET.smallHeight,
+        height: 40,
     },
     farmTriggerActive: {
         backgroundColor: COLORS.primaryTint,
@@ -551,8 +585,26 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         gap: 5,
-        paddingVertical: 9,
+        paddingVertical: 6.5,
         borderRadius: RADIUS.sm,
+    },
+    activeFilterStrip: {
+        flexDirection: "row",
+        justifyContent: "flex-end",
+    },
+    clearFilterPill: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
+        backgroundColor: COLORS.primaryTint,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: 3.5,
+        borderRadius: RADIUS.pill,
+    },
+    clearFilterText: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: "700",
+        color: COLORS.primary,
     },
     segmentTabActive: {
         backgroundColor: COLORS.surface,
@@ -581,25 +633,26 @@ const styles = StyleSheet.create({
     },
     partyCard: {
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
-        marginBottom: SPACING.md,
+        marginBottom: SPACING.sm + 2,
         overflow: "hidden",
     },
     partyHeader: {
         flexDirection: "row",
         alignItems: "center",
         gap: SPACING.sm,
-        padding: SPACING.md,
+        paddingHorizontal: SPACING.md - 2,
+        paddingVertical: SPACING.sm + 2,
         backgroundColor: COLORS.background,
         borderBottomWidth: 1,
         borderBottomColor: COLORS.surfaceMuted,
     },
     partyAvatar: {
-        width: 38,
-        height: 38,
-        borderRadius: RADIUS.md,
+        width: 34,
+        height: 34,
+        borderRadius: RADIUS.sm + 2,
         alignItems: "center",
         justifyContent: "center",
     },

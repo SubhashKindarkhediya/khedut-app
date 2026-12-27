@@ -7,6 +7,7 @@ import { USER_SUCCESS_MESSAGES } from "../constants/successMessages";
 import { ApiError } from "../helpers/apiError";
 import { sendSuccessResponse } from "../helpers/utils";
 import type { IUserAttributes } from "../interfaces";
+import { Contact } from "../models/psql/contactModel";
 import { LocationService } from "../services/Concrete/locationService";
 import { UserService } from "../services/Concrete/userService";
 import type { ILocationService } from "../services/Contracts/ILocationService";
@@ -164,7 +165,21 @@ export class UserController {
                 throw new ApiError(HTTP_STATUS.NOT_FOUND, USER_ERROR_MESSAGES.NOT_FOUND);
             }
 
-            sendSuccessResponse(res, HTTP_STATUS.OK, USER_SUCCESS_MESSAGES.UPDATED, affectedRows?.[0] ?? null);
+            const updatedUser = affectedRows?.[0] ?? null;
+
+            if (updatedUser && (updateData.name !== undefined || updateData.village !== undefined)) {
+                await Contact.update(
+                    {
+                        ...(updateData.name !== undefined && updatedUser.name ? { name: updatedUser.name } : {}),
+                        ...(updateData.village !== undefined ? { village: updatedUser.village ?? null } : {}),
+                    },
+                    {
+                        where: { userId: id, isSelf: true },
+                    },
+                ).catch(() => undefined);
+            }
+
+            sendSuccessResponse(res, HTTP_STATUS.OK, USER_SUCCESS_MESSAGES.UPDATED, updatedUser);
         } catch (error) {
             next(error);
         }

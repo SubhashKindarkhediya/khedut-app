@@ -8,6 +8,7 @@ import { AppButton, AppCard, ScreenWrapper } from "@/components/ui";
 import { COLORS, FONT_SIZES, PAYMENT_DIRECTION, PAYMENT_STATUS, PAYMENT_TARGET_TYPE, RADIUS, ROUTES, SPACING, TOUCH_TARGET, WAGE_TYPE } from "@/constants";
 import { PaymentModal } from "@/modules/farming/PaymentModal";
 import { labourService, paymentService } from "@/services";
+import { showErrorToast } from "@/store";
 import type { IPayment } from "@/types";
 import { extractApiErrorMessage, formatDisplayDate, formatRupees } from "@/utils";
 
@@ -40,7 +41,7 @@ export default function LabourDetailScreen() {
             router.back();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -56,7 +57,7 @@ export default function LabourDetailScreen() {
             void refetch();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -169,10 +170,12 @@ export default function LabourDetailScreen() {
                                 <Text style={styles.amountLabel}>{t("labours.totalLabel")}</Text>
                                 <Text style={styles.amountValue}>{formatRupees(labour.totalAmount)}</Text>
                             </View>
+                            <View style={styles.amountDivider} />
                             <View style={styles.amountCol}>
                                 <Text style={styles.amountLabel}>{t("labours.paidLabel")}</Text>
                                 <Text style={[styles.amountValue, { color: COLORS.success }]}>{formatRupees(labour.paidAmount)}</Text>
                             </View>
+                            <View style={styles.amountDivider} />
                             <View style={styles.amountCol}>
                                 <Text style={styles.amountLabel}>{t("labours.pendingLabel")}</Text>
                                 <Text style={[styles.amountValue, { color: pendingAmount > 0 ? COLORS.danger : COLORS.textSecondary }]}>{formatRupees(pendingAmount)}</Text>
@@ -314,7 +317,8 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
-        marginBottom: SPACING.md,
+        paddingTop: SPACING.sm,
+        marginBottom: SPACING.sm + 2,
         gap: SPACING.sm,
     },
     backBtn: {
@@ -338,8 +342,8 @@ const styles = StyleSheet.create({
         gap: SPACING.xs,
     },
     iconActionBtn: {
-        width: TOUCH_TARGET.smallHeight,
-        height: TOUCH_TARGET.smallHeight,
+        width: 38,
+        height: 38,
         borderRadius: RADIUS.pill,
         backgroundColor: COLORS.primaryTint,
         alignItems: "center",
@@ -350,7 +354,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     card: {
-        marginBottom: SPACING.md,
+        marginBottom: SPACING.sm + 2,
     },
     topMetaRow: {
         flexDirection: "row",
@@ -395,10 +399,17 @@ const styles = StyleSheet.create({
     },
     amountsBox: {
         flexDirection: "row",
-        backgroundColor: COLORS.surfaceMuted,
+        backgroundColor: COLORS.background,
         borderRadius: RADIUS.md,
-        padding: SPACING.md,
+        borderWidth: 1,
+        borderColor: COLORS.surfaceMuted,
+        paddingVertical: SPACING.sm + 2,
+        paddingHorizontal: SPACING.xs,
         marginTop: SPACING.md,
+    },
+    amountDivider: {
+        width: 1,
+        backgroundColor: COLORS.border,
     },
     amountCol: {
         flex: 1,

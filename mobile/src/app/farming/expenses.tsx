@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronDown, LandPlot, Plus, Receipt, Search, Tag, X } from 
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScreenWrapper } from "@/components/ui";
+import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScreenWrapper, VoiceMicButton } from "@/components/ui";
 import { COLORS, EXPENSE_CATEGORY, FONT_SIZES, PAYMENT_STATUS, PAYMENT_TARGET_TYPE, RADIUS, ROUTES, SPACING, TOUCH_TARGET } from "@/constants";
 import { ExpenseCard } from "@/modules/farming/ExpenseCard";
 import { PaymentModal } from "@/modules/farming/PaymentModal";
@@ -84,7 +84,8 @@ export default function ExpensesListScreen() {
                 const matchShop = (exp.contact?.name || "").toLowerCase().includes(q);
                 const matchNotes = (exp.notes || "").toLowerCase().includes(q);
                 const matchFarm = (exp.farm?.name || "").toLowerCase().includes(q);
-                if (!matchItem && !matchShop && !matchNotes && !matchFarm) {
+                const matchCrop = (exp.allocations || []).some((a) => (a.crop?.cropName || "").toLowerCase().includes(q));
+                if (!matchItem && !matchShop && !matchNotes && !matchFarm && !matchCrop) {
                     return false;
                 }
             }
@@ -177,6 +178,7 @@ export default function ExpensesListScreen() {
                             <X size={16} color={COLORS.textMuted} />
                         </Pressable>
                     ) : null}
+                    <VoiceMicButton value={searchText} onChangeText={setSearchText} />
                 </View>
 
                 <View style={styles.pickerRow}>
@@ -401,13 +403,13 @@ const styles = StyleSheet.create({
     summaryStrip: {
         flexDirection: "row",
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
         marginHorizontal: SPACING.md,
         marginTop: SPACING.xs,
-        marginBottom: SPACING.sm,
-        paddingVertical: SPACING.sm + 2,
+        marginBottom: SPACING.xs + 2,
+        paddingVertical: SPACING.sm,
     },
     summaryCol: {
         flex: 1,
@@ -443,7 +445,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: COLORS.border,
         paddingHorizontal: SPACING.sm + 2,
-        height: TOUCH_TARGET.smallHeight,
+        height: 40,
     },
     searchInput: {
         flex: 1,
@@ -464,7 +466,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: COLORS.border,
         paddingHorizontal: SPACING.sm + 2,
-        paddingVertical: 9,
+        paddingVertical: 7,
     },
     pickerTriggerActive: {
         backgroundColor: COLORS.primaryTint,
@@ -489,7 +491,7 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        paddingVertical: 7,
+        paddingVertical: 5.5,
         borderRadius: RADIUS.sm,
     },
     statusTabActive: {
@@ -514,7 +516,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
         paddingHorizontal: SPACING.md,
-        paddingVertical: SPACING.sm,
+        paddingVertical: SPACING.xs + 2,
     },
     countGroup: {
         flexDirection: "row",

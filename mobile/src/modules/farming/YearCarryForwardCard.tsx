@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ClipboardList } from "lucide-react-native";
+import { Check, ClipboardList, Info } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppButton, AppCard } from "@/components/ui";
-import { COLORS, FONT_SIZES, LAND_TYPE, META_APPROVAL_STATUS, META_MEMBER_TYPE, RADIUS, SPACING } from "@/constants";
+import { COLORS, FONT_SIZES, META_APPROVAL_STATUS, META_MEMBER_TYPE, RADIUS, SPACING } from "@/constants";
 import { userFarmMetaService } from "@/services";
+import { showErrorToast, showSuccessToast } from "@/store";
 import type { IContact, IFarm, IFarmYear, IUserFarmMeta } from "@/types";
 import { extractApiErrorMessage, isFarmClosedInYear } from "@/utils";
 
@@ -112,11 +113,11 @@ export const YearCarryForwardCard = ({ targetYear, previousYear, farms, previous
                 queryClient.invalidateQueries({ queryKey: ["settlementCalculate"] }),
                 queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
             ]);
-            Alert.alert(t("common.success"), t("partnerMeta.carryForwardDoneToast", { year: targetYear.label }));
+            showSuccessToast(t("partnerMeta.carryForwardDoneToast", { year: targetYear.label }));
             await onCompleted();
         },
         onError: (err) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(err));
+            showErrorToast(extractApiErrorMessage(err));
         },
     });
 
@@ -136,6 +137,11 @@ export const YearCarryForwardCard = ({ targetYear, previousYear, farms, previous
                 </View>
             </View>
 
+            <View style={styles.guideBox}>
+                <Info size={14} color={COLORS.infoBlue} style={styles.guideIcon} />
+                <Text style={styles.guideText}>{t("partnerMeta.carryForwardInstruction", { prevYear: previousYear.label })}</Text>
+            </View>
+
             <View style={styles.list}>
                 {farms.map((farm) => {
                     const state = selections[farm.id] || { keepOpen: true, copyMembers: false };
@@ -146,11 +152,16 @@ export const YearCarryForwardCard = ({ targetYear, previousYear, farms, previous
                         <View key={farm.id} style={[styles.farmRow, !state.keepOpen && styles.farmRowClosed]}>
                             <Pressable onPress={() => toggleKeepOpen(farm.id)} style={styles.farmTopRow}>
                                 <View style={[styles.checkBox, state.keepOpen && styles.checkBoxActive]}>{state.keepOpen ? <Check size={13} color={COLORS.textOnPrimary} /> : null}</View>
-                                <Text style={[styles.farmName, !state.keepOpen && styles.farmNameClosed]} numberOfLines={1}>
-                                    {farm.name}
-                                </Text>
-                                <View style={[styles.typeBadge, farm.landType === LAND_TYPE.LEASED && styles.typeBadgeWarn]}>
-                                    <Text style={[styles.typeBadgeText, farm.landType === LAND_TYPE.LEASED && styles.typeBadgeTextWarn]}>{t(`farms.landTypes.${farm.landType}`)}</Text>
+                                <View style={styles.farmNameCol}>
+                                    <Text style={[styles.farmName, !state.keepOpen && styles.farmNameClosed]} numberOfLines={1}>
+                                        {farm.name}
+                                    </Text>
+                                    <Text style={styles.farmLandSub}>{t(`farms.landTypes.${farm.landType}`)}</Text>
+                                </View>
+                                <View style={[styles.stateBadge, state.keepOpen ? styles.stateBadgeOpen : styles.stateBadgeClosed]}>
+                                    <Text style={[styles.stateBadgeText, state.keepOpen ? styles.stateBadgeTextOpen : styles.stateBadgeTextClosed]}>
+                                        {state.keepOpen ? t("partnerMeta.carryForwardStateOpen") : t("partnerMeta.carryForwardStateClosed")}
+                                    </Text>
                                 </View>
                             </Pressable>
 
@@ -216,6 +227,25 @@ const styles = StyleSheet.create({
         color: COLORS.textSecondary,
         lineHeight: 17,
     },
+    guideBox: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 6,
+        backgroundColor: COLORS.infoBlueTint,
+        borderRadius: RADIUS.sm + 2,
+        paddingHorizontal: SPACING.sm + 2,
+        paddingVertical: SPACING.xs + 3,
+    },
+    guideIcon: {
+        marginTop: 2,
+    },
+    guideText: {
+        flex: 1,
+        fontSize: 11.5,
+        fontWeight: "600",
+        color: COLORS.infoBlue,
+        lineHeight: 17,
+    },
     list: {
         gap: SPACING.xs + 2,
     },
@@ -229,7 +259,7 @@ const styles = StyleSheet.create({
     },
     farmRowClosed: {
         backgroundColor: COLORS.surfaceMuted,
-        opacity: 0.85,
+        opacity: 0.88,
     },
     farmTopRow: {
         flexDirection: "row",
@@ -250,8 +280,10 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.primary,
         borderColor: COLORS.primary,
     },
-    farmName: {
+    farmNameCol: {
         flex: 1,
+    },
+    farmName: {
         fontSize: FONT_SIZES.sm,
         fontWeight: "700",
         color: COLORS.textPrimary,
@@ -260,21 +292,30 @@ const styles = StyleSheet.create({
         textDecorationLine: "line-through",
         color: COLORS.textSecondary,
     },
-    typeBadge: {
-        backgroundColor: COLORS.primaryTint,
+    farmLandSub: {
+        fontSize: 11,
+        fontWeight: "600",
+        color: COLORS.textSecondary,
+    },
+    stateBadge: {
         paddingHorizontal: 8,
-        paddingVertical: 2,
+        paddingVertical: 2.5,
         borderRadius: RADIUS.pill,
     },
-    typeBadgeWarn: {
-        backgroundColor: COLORS.accentTint,
+    stateBadgeOpen: {
+        backgroundColor: COLORS.successTint,
     },
-    typeBadgeText: {
+    stateBadgeClosed: {
+        backgroundColor: COLORS.warningTint,
+    },
+    stateBadgeText: {
         fontSize: 11,
         fontWeight: "700",
-        color: COLORS.primary,
     },
-    typeBadgeTextWarn: {
+    stateBadgeTextOpen: {
+        color: COLORS.success,
+    },
+    stateBadgeTextClosed: {
         color: COLORS.warning,
     },
     closedHint: {
@@ -293,7 +334,7 @@ const styles = StyleSheet.create({
         borderColor: COLORS.border,
         borderRadius: RADIUS.sm,
         paddingHorizontal: 8,
-        paddingVertical: 5,
+        paddingVertical: 6,
     },
     memberTogglePillActive: {
         backgroundColor: COLORS.primaryTint,
@@ -314,7 +355,7 @@ const styles = StyleSheet.create({
     },
     memberToggleText: {
         flex: 1,
-        fontSize: 11,
+        fontSize: 11.5,
         fontWeight: "600",
         color: COLORS.textSecondary,
     },

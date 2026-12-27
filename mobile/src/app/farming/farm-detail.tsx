@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Archive, ArrowLeft, Edit3, LandPlot, MapPin, Plus, RotateCcw, Sprout, Trash2, UserMinus, Users } from "lucide-react-native";
+import { Archive, ArrowLeft, Calendar, CheckCircle2, Edit3, LandPlot, MapPin, Pencil, Plus, RotateCcw, Sprout, Trash2, UserMinus, Users } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
@@ -17,14 +17,35 @@ import {
     PARTNER_INPUT_EXPENSE_CATEGORIES,
     RADIUS,
     ROUTES,
+    SEASON_TYPE,
     SPACING,
 } from "@/constants";
-import { CropCard } from "@/modules/farming/CropCard";
 import { PartnerMetaModal } from "@/modules/farming/PartnerMetaModal";
 import { contactService, cropService, farmService, userFarmMetaService } from "@/services";
-import { useAppStore } from "@/store";
-import type { IUserFarmMeta } from "@/types";
-import { extractApiErrorMessage, formatRupees, getPreviousFarmYear, isFarmClosedInYear } from "@/utils";
+import { showErrorToast, showSuccessToast, useAppStore } from "@/store";
+import type { ICrop, IUserFarmMeta } from "@/types";
+import { extractApiErrorMessage, formatDisplayDate, formatRupees, getPreviousFarmYear, isFarmClosedInYear } from "@/utils";
+
+type TFarmDetailTab = "MEMBERS" | "CROPS";
+
+const LAND_BADGE_COLORS: Record<LAND_TYPE, { bg: string; text: string }> = {
+    [LAND_TYPE.OWN]: { bg: COLORS.successTint, text: COLORS.success },
+    [LAND_TYPE.LEASED]: { bg: COLORS.warningTint, text: COLORS.warning },
+    [LAND_TYPE.SHARECROP]: { bg: COLORS.mintGreenTint, text: COLORS.mintGreen },
+};
+
+const CROP_STATUS_PALETTE: Record<CROP_STATUS, { bg: string; text: string }> = {
+    [CROP_STATUS.ACTIVE]: { bg: COLORS.mintGreenTint, text: COLORS.mintGreen },
+    [CROP_STATUS.HARVESTED]: { bg: COLORS.accentTint, text: COLORS.warning },
+    [CROP_STATUS.CLOSED]: { bg: COLORS.surfaceMuted, text: COLORS.textSecondary },
+};
+
+const SEASON_PALETTE: Record<SEASON_TYPE, { bg: string; text: string }> = {
+    [SEASON_TYPE.KHARIF]: { bg: COLORS.primaryTint, text: COLORS.primary },
+    [SEASON_TYPE.RABI]: { bg: COLORS.infoBlueTint, text: COLORS.infoBlue },
+    [SEASON_TYPE.SUMMER]: { bg: COLORS.peachTint, text: COLORS.peach },
+    [SEASON_TYPE.YEARLONG]: { bg: COLORS.surfaceMuted, text: COLORS.textPrimary },
+};
 
 export default function FarmDetailScreen() {
     const { t } = useTranslation();
@@ -33,6 +54,7 @@ export default function FarmDetailScreen() {
     const farmId = params.id || "";
     const farmYears = useAppStore((state) => state.farmYears);
     const activeFarmYear = useAppStore((state) => state.activeFarmYear);
+    const [activeTab, setActiveTab] = useState<TFarmDetailTab>("MEMBERS");
     const [partnerModalVisible, setPartnerModalVisible] = useState(false);
     const [editingMeta, setEditingMeta] = useState<IUserFarmMeta | null>(null);
 
@@ -150,7 +172,7 @@ export default function FarmDetailScreen() {
             ]);
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -171,7 +193,7 @@ export default function FarmDetailScreen() {
             ]);
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -192,7 +214,7 @@ export default function FarmDetailScreen() {
                 ]);
                 return;
             }
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -212,7 +234,7 @@ export default function FarmDetailScreen() {
             await queryClient.invalidateQueries({ queryKey: ["farmMeta", farmId, activeFarmYear?.id] });
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -223,9 +245,31 @@ export default function FarmDetailScreen() {
         ]);
     };
 
+    const deleteCropMutation = useMutation({
+        mutationFn: (cropId: string) => cropService.remove(cropId),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["crops"] }),
+                queryClient.invalidateQueries({ queryKey: ["farmMeta"] }),
+                queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+            ]);
+            showSuccessToast(t("crops.deletedSuccess"));
+        },
+        onError: (error) => {
+            showErrorToast(extractApiErrorMessage(error));
+        },
+    });
+
+    const confirmDeleteCrop = (crop: ICrop) => {
+        Alert.alert(t("actions.delete"), t("crops.deleteConfirm", { name: crop.cropName }), [
+            { text: t("common.no"), style: "cancel" },
+            { text: t("common.yes"), style: "destructive", onPress: () => deleteCropMutation.mutate(crop.id) },
+        ]);
+    };
+
     const handleOpenPartnerModal = (metaToEdit?: IUserFarmMeta | null) => {
         if (!activeFarmYear?.id) {
-            Alert.alert(t("common.error"), t("partnerMeta.needYearAlert"));
+            showErrorToast(t("partnerMeta.needYearAlert"));
             return;
         }
         setEditingMeta(metaToEdit ?? null);
@@ -233,6 +277,8 @@ export default function FarmDetailScreen() {
     };
 
     const addressParts = [farm?.village, farm?.taluka, farm?.district].filter(Boolean);
+    const landBadge = farm ? LAND_BADGE_COLORS[farm.landType] : LAND_BADGE_COLORS[LAND_TYPE.OWN];
+    const hasExtraMeta = Boolean(addressParts.length > 0 || (farm?.landType === LAND_TYPE.OWN && (farm.surveyNo || farm.khataNo)) || farm?.notes);
 
     return (
         <ScreenWrapper scrollable contentContainerStyle={styles.container}>
@@ -252,62 +298,77 @@ export default function FarmDetailScreen() {
                 </View>
             ) : (
                 <>
-                    <AppCard style={styles.card}>
-                        <View style={styles.farmTop}>
+                    {/* Compact Farm Overview Card */}
+                    <AppCard style={styles.farmCard}>
+                        <View style={styles.farmTopRow}>
                             <View style={styles.iconBox}>
-                                <LandPlot size={26} color={COLORS.primary} />
+                                <LandPlot size={22} color={COLORS.primary} />
                             </View>
+
                             <View style={styles.farmTopCopy}>
-                                <Text style={styles.farmName}>{farm.name}</Text>
+                                <Text style={styles.farmName} numberOfLines={2}>
+                                    {farm.name}
+                                </Text>
                                 <View style={styles.badgesRow}>
-                                    <View style={styles.typePill}>
-                                        <Text style={styles.typePillText}>{t(`farms.landTypes.${farm.landType}`)}</Text>
+                                    <View style={[styles.typePill, { backgroundColor: landBadge.bg }]}>
+                                        <Text style={[styles.typePillText, { color: landBadge.text }]}>{t(`farms.landTypes.${farm.landType}`)}</Text>
                                     </View>
-                                    <Text style={styles.areaLabel}>
-                                        {Number(farm.areaValue)} {t(`farms.areaUnits.${farm.areaUnit}`)}
-                                    </Text>
+                                    <View style={styles.areaPillBadge}>
+                                        <Text style={styles.areaLabel}>
+                                            {Number(farm.areaValue)} {t(`farms.areaUnits.${farm.areaUnit}`)}
+                                        </Text>
+                                    </View>
                                 </View>
                             </View>
                         </View>
 
-                        {addressParts.length > 0 ? (
-                            <View style={styles.detailRow}>
-                                <MapPin size={14} color={COLORS.textSecondary} />
-                                <Text style={styles.detailText}>{addressParts.join(", ")}</Text>
-                            </View>
-                        ) : null}
-
-                        {farm.landType === LAND_TYPE.OWN && (farm.surveyNo || farm.khataNo) ? (
-                            <View style={styles.surveyRow}>
-                                {farm.surveyNo ? <Text style={styles.surveyTag}>Survey: {farm.surveyNo}</Text> : null}
-                                {farm.khataNo ? <Text style={styles.surveyTag}>Khata: {farm.khataNo}</Text> : null}
-                            </View>
-                        ) : null}
-
-                        {farm.notes ? <Text style={styles.notesText}>{farm.notes}</Text> : null}
-
-                        <View style={styles.actionBtns}>
-                            <AppButton
-                                title={t("actions.edit")}
-                                variant="outline"
-                                icon={<Edit3 size={16} color={COLORS.primary} />}
+                        <View style={styles.farmActionPills}>
+                            <Pressable
                                 onPress={() =>
                                     router.push({
                                         pathname: ROUTES.FARMING_FARM_FORM,
                                         params: { id: farm.id },
                                     })
                                 }
-                                style={styles.halfBtn}
-                            />
-                            <AppButton
-                                title={t("actions.delete")}
-                                variant="danger"
-                                icon={<Trash2 size={16} color={COLORS.textOnPrimary} />}
-                                onPress={confirmDeleteFarm}
-                                loading={deleteFarmMutation.isPending}
-                                style={styles.halfBtn}
-                            />
+                                style={styles.editPill}
+                                hitSlop={6}
+                            >
+                                <Pencil size={14} color={COLORS.primary} />
+                                <Text style={styles.editPillText}>{t("profile.editBtn")}</Text>
+                            </Pressable>
+                            <Pressable onPress={confirmDeleteFarm} disabled={deleteFarmMutation.isPending} style={styles.deletePill} hitSlop={6}>
+                                <Trash2 size={14} color={COLORS.danger} />
+                                <Text style={styles.deletePillText}>{t("actions.delete")}</Text>
+                            </Pressable>
                         </View>
+
+                        {hasExtraMeta ? (
+                            <View style={styles.farmMetaBlock}>
+                                {addressParts.length > 0 ? (
+                                    <View style={styles.detailRow}>
+                                        <MapPin size={14} color={COLORS.textSecondary} />
+                                        <Text style={styles.detailText}>{addressParts.join(", ")}</Text>
+                                    </View>
+                                ) : null}
+
+                                {farm.landType === LAND_TYPE.OWN && (farm.surveyNo || farm.khataNo) ? (
+                                    <View style={styles.surveyRow}>
+                                        {farm.surveyNo ? (
+                                            <Text style={styles.surveyTag}>
+                                                {t("farms.surveyShort")}: {farm.surveyNo}
+                                            </Text>
+                                        ) : null}
+                                        {farm.khataNo ? (
+                                            <Text style={styles.surveyTag}>
+                                                {t("farms.khataShort")}: {farm.khataNo}
+                                            </Text>
+                                        ) : null}
+                                    </View>
+                                ) : null}
+
+                                {farm.notes ? <Text style={styles.notesText}>{farm.notes}</Text> : null}
+                            </View>
+                        ) : null}
 
                         {activeFarmYear?.id ? (
                             isClosedInCurrentYear ? (
@@ -325,85 +386,131 @@ export default function FarmDetailScreen() {
                                     />
                                 </View>
                             ) : (
-                                <AppButton
-                                    title={t("farms.closeForYearBtn", { year: activeFarmYear.label })}
-                                    variant="outline"
-                                    icon={<Archive size={15} color={COLORS.textSecondary} />}
-                                    onPress={confirmCloseForYear}
-                                    loading={yearStatusMutation.isPending}
-                                    style={styles.closeYearBtn}
-                                />
+                                <View style={styles.yearStatusStrip}>
+                                    <View style={styles.yearStatusLeft}>
+                                        <CheckCircle2 size={14} color={COLORS.success} />
+                                        <Text style={styles.yearStatusText}>{t("farms.openForYearStatus", { year: activeFarmYear.label })}</Text>
+                                    </View>
+                                    <Pressable onPress={confirmCloseForYear} disabled={yearStatusMutation.isPending} style={styles.closeMiniBtn} hitSlop={6}>
+                                        <Archive size={13} color={COLORS.textSecondary} />
+                                        <Text style={styles.closeMiniBtnText}>{t("farms.closeShortBtn")}</Text>
+                                    </Pressable>
+                                </View>
                             )
                         ) : null}
                     </AppCard>
 
-                    <AppCard style={styles.card}>
-                        <View style={styles.metaHeader}>
-                            <View style={styles.metaHeaderCopy}>
+                    {/* 2 Clean Tabs: Partners / Contacts vs Crops */}
+                    <View style={styles.tabsTrack}>
+                        <Pressable onPress={() => setActiveTab("MEMBERS")} style={[styles.tabPill, activeTab === "MEMBERS" && styles.tabPillActive]}>
+                            <Users size={15} color={activeTab === "MEMBERS" ? COLORS.primary : COLORS.textSecondary} />
+                            <Text style={[styles.tabText, activeTab === "MEMBERS" && styles.tabTextActive]} numberOfLines={1}>
+                                {t("farms.tabMembers")} ({externalMetas.length})
+                            </Text>
+                        </Pressable>
+
+                        <Pressable onPress={() => setActiveTab("CROPS")} style={[styles.tabPill, activeTab === "CROPS" && styles.tabPillActive]}>
+                            <Sprout size={15} color={activeTab === "CROPS" ? COLORS.primary : COLORS.textSecondary} />
+                            <Text style={[styles.tabText, activeTab === "CROPS" && styles.tabTextActive]} numberOfLines={1}>
+                                {t("farms.tabCrops")} ({farmCrops.length})
+                            </Text>
+                        </Pressable>
+                    </View>
+
+                    {activeTab === "MEMBERS" ? (
+                        <AppCard style={styles.card}>
+                            <View style={styles.metaHeader}>
                                 <Text style={styles.sectionTitle}>{t("partnerMeta.sectionTitle")}</Text>
                                 <Text style={styles.sectionHint}>{t("partnerMeta.sectionHint", { year: activeFarmYear?.label || "-" })}</Text>
                             </View>
-                        </View>
 
-                        <View style={styles.ownerSummaryBox}>
-                            {ownerSummary.hasSharePartner ? (
-                                <Text style={styles.ownerSummaryText}>
-                                    {t("partnerMeta.yourSummaryShares", {
-                                        inc: ownerSummary.ownerIncPct,
-                                        exp: ownerSummary.ownerExpPct,
-                                    })}
-                                </Text>
-                            ) : (
-                                <Text style={styles.ownerSummaryText}>{t("partnerMeta.yourSummarySolo")}</Text>
-                            )}
-                            {ownerSummary.payableRentTotal > 0 ? (
-                                <Text style={styles.ownerRentPayable}>{t("partnerMeta.yourSummaryLeased", { amount: formatRupees(ownerSummary.payableRentTotal) })}</Text>
-                            ) : null}
-                            {ownerSummary.receivableRentTotal > 0 ? (
-                                <Text style={styles.ownerRentReceivable}>{t("partnerMeta.yourSummaryLeaseOut", { amount: formatRupees(ownerSummary.receivableRentTotal) })}</Text>
-                            ) : null}
-                        </View>
+                            <View style={styles.ownerSummaryBox}>
+                                {ownerSummary.hasSharePartner ? (
+                                    <Text style={styles.ownerSummaryText}>
+                                        {t("partnerMeta.yourSummaryShares", {
+                                            inc: ownerSummary.ownerIncPct,
+                                            exp: ownerSummary.ownerExpPct,
+                                        })}
+                                    </Text>
+                                ) : (
+                                    <Text style={styles.ownerSummaryText}>{t("partnerMeta.yourSummarySolo")}</Text>
+                                )}
+                                {ownerSummary.payableRentTotal > 0 ? (
+                                    <Text style={styles.ownerRentPayable}>{t("partnerMeta.yourSummaryLeased", { amount: formatRupees(ownerSummary.payableRentTotal) })}</Text>
+                                ) : null}
+                                {ownerSummary.receivableRentTotal > 0 ? (
+                                    <Text style={styles.ownerRentReceivable}>{t("partnerMeta.yourSummaryLeaseOut", { amount: formatRupees(ownerSummary.receivableRentTotal) })}</Text>
+                                ) : null}
+                            </View>
 
-                        {isLoadingMeta ? (
-                            <ActivityIndicator size="small" color={COLORS.primary} style={styles.metaLoader} />
-                        ) : externalMetas.length > 0 ? (
-                            <View style={styles.metaList}>
-                                {externalMetas.map((meta) => {
-                                    const linkedContact = meta.contactId ? contactById.get(meta.contactId) : undefined;
-                                    const displayName = linkedContact?.name || meta.memberCode || t(`partnerMeta.memberTypes.${meta.memberType}`);
-                                    const catShares = meta.categoryExpenseShares || {};
-                                    const excludedInputCats = PARTNER_INPUT_EXPENSE_CATEGORIES.filter((cat) => catShares[cat] === 0);
-                                    const activeCatNames =
-                                        excludedInputCats.length > 0
-                                            ? PARTNER_INPUT_EXPENSE_CATEGORIES.filter((cat) => catShares[cat] !== 0)
-                                                  .map((cat) => t(`partnerMeta.expenseCategories.${cat}`))
-                                                  .join(", ")
-                                            : "";
+                            {isLoadingMeta ? (
+                                <ActivityIndicator size="small" color={COLORS.primary} style={styles.metaLoader} />
+                            ) : externalMetas.length > 0 ? (
+                                <View style={styles.metaList}>
+                                    {externalMetas.map((meta) => {
+                                        const linkedContact = meta.contactId ? contactById.get(meta.contactId) : undefined;
+                                        const displayName = linkedContact?.name || meta.memberCode || t(`partnerMeta.memberTypes.${meta.memberType}`);
+                                        const catShares = meta.categoryExpenseShares || {};
+                                        const excludedInputCats = PARTNER_INPUT_EXPENSE_CATEGORIES.filter((cat) => catShares[cat] === 0);
+                                        const activeCatNames =
+                                            excludedInputCats.length > 0
+                                                ? PARTNER_INPUT_EXPENSE_CATEGORIES.filter((cat) => catShares[cat] !== 0)
+                                                      .map((cat) => t(`partnerMeta.expenseCategories.${cat}`))
+                                                      .join(", ")
+                                                : "";
 
-                                    const roleLabel =
-                                        meta.memberType === META_MEMBER_TYPE.TENANT
-                                            ? t("partnerMeta.roleOptions.TENANT_OWN")
-                                            : meta.memberType === META_MEMBER_TYPE.LANDOWNER
-                                              ? farm.landType === LAND_TYPE.LEASED
-                                                  ? t("partnerMeta.roleOptions.LANDOWNER_LEASED")
-                                                  : t("partnerMeta.roleOptions.LANDOWNER_SHARECROP")
-                                              : t("partnerMeta.memberTypes.PARTNER");
+                                        const roleLabel =
+                                            meta.memberType === META_MEMBER_TYPE.TENANT
+                                                ? t("partnerMeta.roleOptions.TENANT_OWN")
+                                                : meta.memberType === META_MEMBER_TYPE.LANDOWNER
+                                                  ? farm.landType === LAND_TYPE.LEASED
+                                                      ? t("partnerMeta.roleOptions.LANDOWNER_LEASED")
+                                                      : t("partnerMeta.roleOptions.LANDOWNER_SHARECROP")
+                                                  : t("partnerMeta.memberTypes.PARTNER");
 
-                                    const isLeaseEntry = meta.metaType === META_RECORD_TYPE.LEASE && Boolean(meta.leaseDetails);
-                                    const linkedCropNames = (meta.cropIds ?? [])
-                                        .map((cId) => cropNameById.get(cId))
-                                        .filter(Boolean)
-                                        .join(", ");
+                                        const isLeaseEntry = meta.metaType === META_RECORD_TYPE.LEASE && Boolean(meta.leaseDetails);
+                                        const linkedCropNames = (meta.cropIds ?? [])
+                                            .map((cId) => cropNameById.get(cId))
+                                            .filter(Boolean)
+                                            .join(", ");
 
-                                    return (
-                                        <View key={meta.id} style={styles.metaItem}>
-                                            <Pressable onPress={() => handleOpenPartnerModal(meta)} style={styles.metaItemLeft}>
-                                                <View style={styles.metaTitleRow}>
-                                                    <Users size={15} color={COLORS.primary} />
-                                                    <Text style={styles.metaName}>{displayName}</Text>
-                                                    <View style={styles.rolePill}>
-                                                        <Text style={styles.rolePillText}>{roleLabel}</Text>
+                                        return (
+                                            <Pressable key={meta.id} onPress={() => handleOpenPartnerModal(meta)} style={styles.metaItem}>
+                                                <View style={styles.metaCardTopRow}>
+                                                    <View style={styles.metaTitleRow}>
+                                                        <Users size={15} color={COLORS.primary} />
+                                                        <Text style={styles.metaName} numberOfLines={1}>
+                                                            {displayName}
+                                                        </Text>
+                                                        <View style={styles.rolePill}>
+                                                            <Text style={styles.rolePillText}>{roleLabel}</Text>
+                                                        </View>
                                                     </View>
+
+                                                    <View style={styles.metaActionsRow}>
+                                                        <Pressable onPress={() => handleOpenPartnerModal(meta)} hitSlop={6} style={styles.memberEditBtn}>
+                                                            <Edit3 size={14} color={COLORS.primary} />
+                                                        </Pressable>
+                                                        <Pressable
+                                                            onPress={() => {
+                                                                Alert.alert(t("partnerMeta.markLeftBtn"), t("partnerMeta.markLeftConfirm", { name: displayName, year: activeFarmYear?.label || "" }), [
+                                                                    { text: t("common.no"), style: "cancel" },
+                                                                    {
+                                                                        text: t("common.yes"),
+                                                                        style: "destructive",
+                                                                        onPress: () => markLeftMutation.mutate(meta.id),
+                                                                    },
+                                                                ]);
+                                                            }}
+                                                            hitSlop={6}
+                                                            style={styles.memberRemoveBtn}
+                                                        >
+                                                            <UserMinus size={14} color={COLORS.danger} />
+                                                        </Pressable>
+                                                    </View>
+                                                </View>
+
+                                                <View style={styles.metaTagsRow}>
                                                     {meta.allocatedAreaValue ? (
                                                         <View style={styles.areaPill}>
                                                             <Text style={styles.areaPillText}>
@@ -415,9 +522,6 @@ export default function FarmDetailScreen() {
                                                             </Text>
                                                         </View>
                                                     ) : null}
-                                                </View>
-
-                                                <View style={styles.metaTagsRow}>
                                                     {isLeaseEntry && meta.leaseDetails ? (
                                                         <Text style={styles.metaTagText}>
                                                             {meta.memberType === META_MEMBER_TYPE.TENANT
@@ -440,111 +544,146 @@ export default function FarmDetailScreen() {
                                                 {linkedCropNames ? <Text style={styles.metaSubRule}>{linkedCropNames}</Text> : null}
                                                 {activeCatNames ? <Text style={styles.metaSubRule}>{t("partnerMeta.selectedCatsTag", { list: activeCatNames })}</Text> : null}
                                             </Pressable>
+                                        );
+                                    })}
+                                </View>
+                            ) : (
+                                <Text style={styles.emptyMetaText}>{t("partnerMeta.empty")}</Text>
+                            )}
 
-                                            <View style={styles.metaActionsRow}>
-                                                <Pressable onPress={() => handleOpenPartnerModal(meta)} hitSlop={8} style={styles.removePartnerBtn}>
-                                                    <Edit3 size={16} color={COLORS.primary} />
-                                                </Pressable>
-                                                <Pressable
-                                                    onPress={() => {
-                                                        Alert.alert(t("partnerMeta.markLeftBtn"), t("partnerMeta.markLeftConfirm", { name: displayName, year: activeFarmYear?.label || "" }), [
-                                                            { text: t("common.no"), style: "cancel" },
-                                                            {
-                                                                text: t("common.yes"),
-                                                                style: "destructive",
-                                                                onPress: () => markLeftMutation.mutate(meta.id),
-                                                            },
-                                                        ]);
-                                                    }}
-                                                    hitSlop={8}
-                                                    style={styles.removePartnerBtn}
-                                                >
-                                                    <UserMinus size={18} color={COLORS.danger} />
-                                                </Pressable>
-                                            </View>
-                                        </View>
-                                    );
-                                })}
-                            </View>
-                        ) : (
-                            <Text style={styles.emptyMetaText}>{t("partnerMeta.empty")}</Text>
-                        )}
+                            {externalMetas.length === 0 && prevYearExternalMetas.length > 0 && previousFarmYear && activeFarmYear?.id ? (
+                                <AppButton
+                                    title={t("partnerMeta.copyPrevYearBtn", { prevYear: previousFarmYear.label })}
+                                    icon={<RotateCcw size={16} color={COLORS.textOnPrimary} />}
+                                    onPress={() => copyPrevYearMutation.mutate()}
+                                    loading={copyPrevYearMutation.isPending}
+                                    style={styles.addMetaBtn}
+                                />
+                            ) : null}
 
-                        {externalMetas.length === 0 && prevYearExternalMetas.length > 0 && previousFarmYear && activeFarmYear?.id ? (
                             <AppButton
-                                title={t("partnerMeta.copyPrevYearBtn", { prevYear: previousFarmYear.label })}
-                                icon={<RotateCcw size={16} color={COLORS.textOnPrimary} />}
-                                onPress={() => copyPrevYearMutation.mutate()}
-                                loading={copyPrevYearMutation.isPending}
+                                title={t("partnerMeta.addBtn")}
+                                variant="outline"
+                                icon={<Plus size={18} color={COLORS.primary} />}
+                                onPress={() => handleOpenPartnerModal(null)}
                                 style={styles.addMetaBtn}
                             />
-                        ) : null}
-
-                        <AppButton
-                            title={t("partnerMeta.addBtn")}
-                            variant="outline"
-                            icon={<Plus size={18} color={COLORS.primary} />}
-                            onPress={() => handleOpenPartnerModal(null)}
-                            style={styles.addMetaBtn}
-                        />
-                    </AppCard>
-
-                    <AppCard style={styles.card}>
-                        <View style={styles.metaHeader}>
-                            <View style={styles.metaHeaderCopy}>
-                                <View style={styles.sectionTitleRow}>
-                                    <Sprout size={18} color={COLORS.primary} />
-                                    <Text style={styles.sectionTitle}>{t("crops.farmCropsTitle")}</Text>
-                                    {farmCrops.length > 0 ? (
-                                        <View style={styles.cropCountBadge}>
-                                            <Text style={styles.cropCountBadgeText}>
-                                                {farmCrops.filter((c) => c.status === CROP_STATUS.ACTIVE).length}/{farmCrops.length}
-                                            </Text>
-                                        </View>
-                                    ) : null}
-                                </View>
+                        </AppCard>
+                    ) : (
+                        <AppCard style={styles.card}>
+                            <View style={styles.metaHeader}>
+                                <Text style={styles.sectionTitle}>{t("crops.farmCropsTitle")}</Text>
                                 <Text style={styles.sectionHint}>{t("home.activeYear", { label: activeFarmYear?.label || "-" })}</Text>
                             </View>
-                        </View>
 
-                        {isLoadingCrops ? (
-                            <ActivityIndicator size="small" color={COLORS.primary} style={styles.metaLoader} />
-                        ) : farmCrops.length > 0 ? (
-                            <View style={styles.farmCropsList}>
-                                {farmCrops.map((crop) => (
-                                    <CropCard
-                                        key={crop.id}
-                                        crop={crop}
-                                        onPress={() =>
-                                            router.push({
-                                                pathname: ROUTES.FARMING_CROP_FORM,
-                                                params: { id: crop.id },
-                                            })
-                                        }
-                                    />
-                                ))}
-                            </View>
-                        ) : (
-                            <Text style={styles.emptyMetaText}>{t("crops.farmCropsEmpty", { year: activeFarmYear?.label || "-" })}</Text>
-                        )}
+                            {isLoadingCrops ? (
+                                <ActivityIndicator size="small" color={COLORS.primary} style={styles.metaLoader} />
+                            ) : farmCrops.length > 0 ? (
+                                <View style={styles.metaList}>
+                                    {farmCrops.map((crop) => {
+                                        const statusPalette = CROP_STATUS_PALETTE[crop.status] || CROP_STATUS_PALETTE[CROP_STATUS.ACTIVE];
+                                        const displaySeasons = crop.seasons && crop.seasons.length > 0 ? crop.seasons : [crop.seasonType];
+                                        const areaText = crop.areaValue ? `${Number(crop.areaValue)} ${t(`farms.areaUnits.${crop.areaUnit}`)}` : null;
 
-                        <AppButton
-                            title={t("crops.addToFarm")}
-                            variant="outline"
-                            icon={<Plus size={18} color={COLORS.primary} />}
-                            onPress={() => {
-                                if (!activeFarmYear?.id) {
-                                    Alert.alert(t("common.error"), t("crops.needYearFirst"));
-                                    return;
-                                }
-                                router.push({
-                                    pathname: ROUTES.FARMING_CROP_FORM,
-                                    params: { defaultFarmId: farm.id },
-                                });
-                            }}
-                            style={styles.addMetaBtn}
-                        />
-                    </AppCard>
+                                        return (
+                                            <Pressable
+                                                key={crop.id}
+                                                onPress={() =>
+                                                    router.push({
+                                                        pathname: ROUTES.FARMING_CROP_FORM,
+                                                        params: { id: crop.id },
+                                                    })
+                                                }
+                                                style={styles.metaItem}
+                                            >
+                                                <View style={styles.metaCardTopRow}>
+                                                    <View style={styles.metaTitleRow}>
+                                                        <View style={[styles.cropMiniIcon, { backgroundColor: statusPalette.bg }]}>
+                                                            <Sprout size={14} color={statusPalette.text} />
+                                                        </View>
+                                                        <Text style={styles.metaName} numberOfLines={1}>
+                                                            {crop.cropName}
+                                                            {crop.variety ? ` (${crop.variety})` : ""}
+                                                        </Text>
+                                                        <View style={[styles.cropStatusPill, { backgroundColor: statusPalette.bg }]}>
+                                                            <Text style={[styles.cropStatusText, { color: statusPalette.text }]}>{t(`crops.statuses.${crop.status}`)}</Text>
+                                                        </View>
+                                                    </View>
+
+                                                    <View style={styles.metaActionsRow}>
+                                                        <Pressable
+                                                            onPress={() =>
+                                                                router.push({
+                                                                    pathname: ROUTES.FARMING_CROP_FORM,
+                                                                    params: { id: crop.id },
+                                                                })
+                                                            }
+                                                            hitSlop={6}
+                                                            style={styles.memberEditBtn}
+                                                        >
+                                                            <Edit3 size={14} color={COLORS.primary} />
+                                                        </Pressable>
+                                                        <Pressable onPress={() => confirmDeleteCrop(crop)} disabled={deleteCropMutation.isPending} hitSlop={6} style={styles.memberRemoveBtn}>
+                                                            <Trash2 size={14} color={COLORS.danger} />
+                                                        </Pressable>
+                                                    </View>
+                                                </View>
+
+                                                <View style={styles.metaTagsRow}>
+                                                    {displaySeasons.map((seasonKey) => {
+                                                        const sPalette = SEASON_PALETTE[seasonKey] || SEASON_PALETTE[SEASON_TYPE.KHARIF];
+                                                        return (
+                                                            <View key={seasonKey} style={[styles.seasonMiniPill, { backgroundColor: sPalette.bg }]}>
+                                                                <Text style={[styles.seasonMiniText, { color: sPalette.text }]}>{t(`crops.seasons.${seasonKey}`)}</Text>
+                                                            </View>
+                                                        );
+                                                    })}
+                                                    {areaText ? (
+                                                        <View style={styles.areaPill}>
+                                                            <Text style={styles.areaPillText}>{areaText}</Text>
+                                                        </View>
+                                                    ) : null}
+                                                    {crop.isIntercrop ? (
+                                                        <View style={styles.rolePill}>
+                                                            <Text style={styles.rolePillText}>
+                                                                {crop.parentCrop?.cropName ? t("crops.intercropWith", { name: crop.parentCrop.cropName }) : t("crops.intercropBadge")}
+                                                            </Text>
+                                                        </View>
+                                                    ) : null}
+                                                </View>
+
+                                                {crop.sowingDate ? (
+                                                    <View style={styles.cropDateRow}>
+                                                        <Calendar size={12} color={COLORS.textSecondary} />
+                                                        <Text style={styles.metaSubRule}>{formatDisplayDate(crop.sowingDate)}</Text>
+                                                    </View>
+                                                ) : null}
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
+                            ) : (
+                                <Text style={styles.emptyMetaText}>{t("crops.farmCropsEmpty", { year: activeFarmYear?.label || "-" })}</Text>
+                            )}
+
+                            <AppButton
+                                title={t("crops.addToFarm")}
+                                variant="outline"
+                                icon={<Plus size={18} color={COLORS.primary} />}
+                                onPress={() => {
+                                    if (!activeFarmYear?.id) {
+                                        showErrorToast(t("crops.needYearFirst"));
+                                        return;
+                                    }
+                                    router.push({
+                                        pathname: ROUTES.FARMING_CROP_FORM,
+                                        params: { defaultFarmId: farm.id },
+                                    });
+                                }}
+                                style={styles.addMetaBtn}
+                            />
+                        </AppCard>
+                    )}
 
                     {activeFarmYear?.id ? (
                         <PartnerMetaModal
@@ -594,18 +733,18 @@ const styles = StyleSheet.create({
         paddingVertical: SPACING.xxl,
         alignItems: "center",
     },
-    card: {
-        marginBottom: SPACING.lg,
-    },
-    farmTop: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.md,
+    farmCard: {
         marginBottom: SPACING.md,
+        padding: SPACING.md,
+    },
+    farmTopRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: SPACING.sm + 2,
     },
     iconBox: {
-        width: 52,
-        height: 52,
+        width: 44,
+        height: 44,
         borderRadius: RADIUS.md,
         backgroundColor: COLORS.primaryTint,
         alignItems: "center",
@@ -616,17 +755,17 @@ const styles = StyleSheet.create({
         gap: SPACING.xs,
     },
     farmName: {
-        fontSize: FONT_SIZES.xl,
+        fontSize: FONT_SIZES.lg,
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
     badgesRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: SPACING.sm,
+        flexWrap: "wrap",
+        gap: SPACING.xs + 2,
     },
     typePill: {
-        backgroundColor: COLORS.primaryTint,
         borderRadius: RADIUS.pill,
         paddingHorizontal: SPACING.sm + 2,
         paddingVertical: 2,
@@ -634,28 +773,83 @@ const styles = StyleSheet.create({
     typePillText: {
         fontSize: FONT_SIZES.xs,
         fontWeight: "700",
-        color: COLORS.primary,
+    },
+    areaPillBadge: {
+        backgroundColor: COLORS.surfaceMuted,
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.sm + 2,
+        paddingVertical: 2,
     },
     areaLabel: {
-        fontSize: FONT_SIZES.sm,
+        fontSize: FONT_SIZES.xs,
         fontWeight: "700",
         color: COLORS.textPrimary,
+    },
+    farmActionPills: {
+        flexDirection: "row",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: SPACING.sm,
+        marginTop: SPACING.sm + 2,
+    },
+    editPill: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        minWidth: 124,
+        backgroundColor: COLORS.primaryTint,
+        borderWidth: 1,
+        borderColor: COLORS.primary,
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.lg,
+        paddingVertical: 7,
+    },
+    editPillText: {
+        fontSize: FONT_SIZES.xs + 1,
+        fontWeight: "700",
+        color: COLORS.primary,
+    },
+    deletePill: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        minWidth: 124,
+        backgroundColor: COLORS.dangerTint,
+        borderWidth: 1,
+        borderColor: COLORS.danger,
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.lg,
+        paddingVertical: 7,
+    },
+    deletePillText: {
+        fontSize: FONT_SIZES.xs + 1,
+        fontWeight: "700",
+        color: COLORS.danger,
+    },
+    farmMetaBlock: {
+        marginTop: SPACING.sm + 2,
+        paddingTop: SPACING.sm + 2,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.surfaceMuted,
+        gap: SPACING.xs + 2,
     },
     detailRow: {
         flexDirection: "row",
         alignItems: "center",
         gap: SPACING.xs,
-        marginBottom: SPACING.sm,
     },
     detailText: {
-        fontSize: FONT_SIZES.sm,
+        fontSize: FONT_SIZES.xs + 1,
         color: COLORS.textSecondary,
+        fontWeight: "500",
+        flex: 1,
     },
     surveyRow: {
         flexDirection: "row",
         flexWrap: "wrap",
-        gap: SPACING.sm,
-        marginBottom: SPACING.sm,
+        gap: SPACING.xs + 2,
     },
     surveyTag: {
         fontSize: FONT_SIZES.xs,
@@ -667,21 +861,44 @@ const styles = StyleSheet.create({
         borderRadius: RADIUS.sm,
     },
     notesText: {
-        fontSize: FONT_SIZES.sm,
+        fontSize: FONT_SIZES.xs + 1,
         color: COLORS.textSecondary,
-        marginBottom: SPACING.sm,
-        lineHeight: 20,
+        lineHeight: 18,
     },
-    actionBtns: {
+    yearStatusStrip: {
+        marginTop: SPACING.sm + 2,
+        paddingTop: SPACING.sm + 2,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.surfaceMuted,
         flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
         gap: SPACING.sm,
-        marginTop: SPACING.sm,
     },
-    halfBtn: {
+    yearStatusLeft: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
         flex: 1,
     },
-    closeYearBtn: {
-        marginTop: SPACING.sm,
+    yearStatusText: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: "700",
+        color: COLORS.success,
+    },
+    closeMiniBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        backgroundColor: COLORS.surfaceMuted,
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.sm + 2,
+        paddingVertical: 4,
+    },
+    closeMiniBtnText: {
+        fontSize: 11,
+        fontWeight: "700",
+        color: COLORS.textSecondary,
     },
     closedBanner: {
         marginTop: SPACING.md,
@@ -703,8 +920,42 @@ const styles = StyleSheet.create({
         color: COLORS.textSecondary,
         lineHeight: 17,
     },
+    tabsTrack: {
+        flexDirection: "row",
+        backgroundColor: COLORS.surfaceMuted,
+        borderRadius: RADIUS.md,
+        padding: 4,
+        gap: 4,
+        marginBottom: SPACING.md,
+    },
+    tabPill: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        paddingVertical: 9,
+        paddingHorizontal: SPACING.xs,
+        borderRadius: RADIUS.sm,
+    },
+    tabPillActive: {
+        backgroundColor: COLORS.surface,
+        elevation: 1,
+    },
+    tabText: {
+        fontSize: FONT_SIZES.xs + 1,
+        fontWeight: "700",
+        color: COLORS.textSecondary,
+    },
+    tabTextActive: {
+        color: COLORS.primary,
+    },
+    card: {
+        marginBottom: SPACING.lg,
+    },
     metaHeader: {
         marginBottom: SPACING.md,
+        gap: 2,
     },
     ownerSummaryBox: {
         backgroundColor: COLORS.primaryTint,
@@ -740,31 +991,9 @@ const styles = StyleSheet.create({
         fontWeight: "700",
         color: COLORS.primary,
     },
-    metaHeaderCopy: {
-        gap: 2,
-    },
-    sectionTitleRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.xs + 2,
-    },
-    cropCountBadge: {
-        backgroundColor: COLORS.primaryTint,
-        borderRadius: RADIUS.pill,
-        paddingHorizontal: SPACING.sm,
-        paddingVertical: 1,
-    },
-    cropCountBadgeText: {
-        fontSize: FONT_SIZES.xs,
-        fontWeight: "700",
-        color: COLORS.primary,
-    },
-    farmCropsList: {
-        marginBottom: SPACING.xs,
-    },
     sectionTitle: {
-        fontSize: FONT_SIZES.lg,
-        fontWeight: "700",
+        fontSize: FONT_SIZES.md + 1,
+        fontWeight: "800",
         color: COLORS.textPrimary,
     },
     sectionHint: {
@@ -779,21 +1008,21 @@ const styles = StyleSheet.create({
         marginBottom: SPACING.md,
     },
     metaItem: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
         backgroundColor: COLORS.background,
         borderRadius: RADIUS.md,
         borderWidth: 1,
         borderColor: COLORS.border,
         padding: SPACING.md,
+        gap: SPACING.xs + 2,
+    },
+    metaCardTopRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
         gap: SPACING.sm,
     },
-    metaItemLeft: {
-        flex: 1,
-        gap: SPACING.xs,
-    },
     metaTitleRow: {
+        flex: 1,
         flexDirection: "row",
         alignItems: "center",
         flexWrap: "wrap",
@@ -803,6 +1032,7 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.md,
         fontWeight: "700",
         color: COLORS.textPrimary,
+        flexShrink: 1,
     },
     rolePill: {
         backgroundColor: COLORS.accentTint,
@@ -818,7 +1048,8 @@ const styles = StyleSheet.create({
     metaTagsRow: {
         flexDirection: "row",
         flexWrap: "wrap",
-        gap: SPACING.sm,
+        alignItems: "center",
+        gap: SPACING.xs + 2,
     },
     metaTagText: {
         fontSize: FONT_SIZES.xs,
@@ -833,15 +1064,57 @@ const styles = StyleSheet.create({
     metaSubRule: {
         fontSize: FONT_SIZES.xs,
         color: COLORS.textSecondary,
-        marginTop: 2,
     },
     metaActionsRow: {
         flexDirection: "row",
         alignItems: "center",
         gap: SPACING.xs,
     },
-    removePartnerBtn: {
-        padding: SPACING.xs,
+    memberEditBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.primaryTint,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    memberRemoveBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.dangerTint,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    cropMiniIcon: {
+        width: 26,
+        height: 26,
+        borderRadius: RADIUS.sm,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    cropStatusPill: {
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: 2,
+    },
+    cropStatusText: {
+        fontSize: 11,
+        fontWeight: "700",
+    },
+    seasonMiniPill: {
+        borderRadius: RADIUS.sm,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: 2,
+    },
+    seasonMiniText: {
+        fontSize: 11,
+        fontWeight: "700",
+    },
+    cropDateRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
     },
     emptyMetaText: {
         fontSize: FONT_SIZES.sm,

@@ -26,10 +26,10 @@ export const ContactCard = ({ contact, onPress }: IContactCardProps) => {
     const isArchived = contact.status === COMMON_STATUS.INACTIVE;
 
     return (
-        <ScalePressable onPress={onPress} activeScale={0.98}>
+        <ScalePressable onPress={onPress} activeScale={0.985}>
             <View style={styles.card}>
                 <View style={[styles.avatar, { backgroundColor: badgePalette.bg }]}>
-                    <User size={22} color={badgePalette.text} />
+                    <User size={18} color={badgePalette.text} />
                 </View>
 
                 <View style={styles.content}>
@@ -47,23 +47,28 @@ export const ContactCard = ({ contact, onPress }: IContactCardProps) => {
                         ) : null}
                     </View>
 
-                    <View style={styles.metaRow}>
-                        {contact.phone ? (
-                            <View style={styles.metaItem}>
-                                <Phone size={12} color={COLORS.textSecondary} />
-                                <Text style={styles.metaText}>{contact.phone}</Text>
-                            </View>
-                        ) : null}
-                        {contact.village ? (
-                            <View style={styles.metaItem}>
-                                <MapPin size={12} color={COLORS.textSecondary} />
-                                <Text style={styles.metaText}>{contact.village}</Text>
-                            </View>
-                        ) : null}
-                    </View>
+                    {contact.phone || contact.village ? (
+                        <View style={styles.metaRow}>
+                            {contact.phone ? (
+                                <View style={styles.metaItem}>
+                                    <Phone size={11} color={COLORS.textSecondary} />
+                                    <Text style={styles.metaText}>{contact.phone}</Text>
+                                </View>
+                            ) : null}
+                            {contact.phone && contact.village ? <Text style={styles.dotSep}>•</Text> : null}
+                            {contact.village ? (
+                                <View style={styles.metaItem}>
+                                    <MapPin size={11} color={COLORS.textSecondary} />
+                                    <Text style={styles.metaText} numberOfLines={1}>
+                                        {contact.village}
+                                    </Text>
+                                </View>
+                            ) : null}
+                        </View>
+                    ) : null}
                 </View>
 
-                <ChevronRight size={18} color={COLORS.textMuted} />
+                <ChevronRight size={16} color={COLORS.textMuted} />
             </View>
         </ScalePressable>
     );
@@ -74,57 +79,69 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
-        padding: SPACING.md,
+        borderRadius: RADIUS.md + 2,
+        paddingHorizontal: SPACING.md - 2,
+        paddingVertical: SPACING.sm + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
-        marginBottom: SPACING.sm + 2,
-        gap: SPACING.md,
+        marginBottom: SPACING.xs + 3,
+        gap: SPACING.sm + 2,
+        shadowColor: "#1F2937",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.03,
+        shadowRadius: 2,
+        elevation: 1,
     },
     avatar: {
-        width: 44,
-        height: 44,
+        width: 38,
+        height: 38,
         borderRadius: RADIUS.pill,
         alignItems: "center",
         justifyContent: "center",
     },
     content: {
         flex: 1,
-        gap: SPACING.xs,
+        gap: 3,
     },
     topRow: {
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "space-between",
-        gap: SPACING.sm,
+        gap: SPACING.xs + 2,
     },
     name: {
-        fontSize: FONT_SIZES.md,
-        fontWeight: "700",
+        fontSize: FONT_SIZES.md - 1,
+        fontWeight: "800",
         color: COLORS.textPrimary,
         flex: 1,
     },
     typeBadge: {
         borderRadius: RADIUS.pill,
-        paddingHorizontal: SPACING.sm + 2,
-        paddingVertical: 2,
+        paddingHorizontal: 7,
+        paddingVertical: 1.5,
     },
     typeText: {
-        fontSize: FONT_SIZES.xs,
+        fontSize: 10.5,
         fontWeight: "700",
     },
     metaRow: {
         flexDirection: "row",
+        alignItems: "center",
         flexWrap: "wrap",
-        gap: SPACING.md,
+        gap: 5,
     },
     metaItem: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
+        gap: 3,
+        flexShrink: 1,
+    },
+    dotSep: {
+        fontSize: 11,
+        color: COLORS.textMuted,
     },
     metaText: {
-        fontSize: FONT_SIZES.xs,
+        fontSize: 11.5,
         color: COLORS.textSecondary,
+        fontWeight: "500",
     },
 });

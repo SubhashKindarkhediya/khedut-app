@@ -437,7 +437,11 @@ export class ReportService implements IReportService {
                     userId: ctx.ownerUserId,
                     ...(yearId ? { farmYearId: yearId } : {}),
                     ...(ctx.farmId ? { farmId: ctx.farmId } : {}),
-                    ...(ctx.seasonType ? { seasonType: ctx.seasonType } : {}),
+                    ...(ctx.seasonType
+                        ? {
+                              [Op.or]: [{ seasonType: ctx.seasonType }, { seasons: { [Op.contains]: [ctx.seasonType] } }],
+                          }
+                        : {}),
                     ...(ctx.cropId ? { id: ctx.cropId } : {}),
                 },
                 attributes: ["id"],
@@ -461,6 +465,25 @@ export class ReportService implements IReportService {
                 prev.pendingPaise += parts.pending;
                 prev.entryCount += 1;
                 categoryMap.set(exp.category, prev);
+            }
+
+            if (!ctx.seasonType && !ctx.cropId && ctx.farmId) {
+                const genExps = await Expense.findAll({
+                    where: {
+                        userId: ctx.ownerUserId,
+                        ...(yearId ? { farmYearId: yearId } : {}),
+                        farmId: ctx.farmId,
+                        allocationScope: EXPENSE_ALLOCATION_SCOPE.GENERAL,
+                    },
+                });
+                for (const exp of genExps) {
+                    const prev = categoryMap.get(exp.category) ?? { category: exp.category, kind: exp.kind, totalPaise: 0, paidPaise: 0, pendingPaise: 0, entryCount: 0 };
+                    prev.totalPaise += toPaise(exp.totalAmount);
+                    prev.paidPaise += toPaise(exp.paidAmount);
+                    prev.pendingPaise += toPaise(exp.pendingAmount);
+                    prev.entryCount += 1;
+                    categoryMap.set(exp.category, prev);
+                }
             }
         }
 

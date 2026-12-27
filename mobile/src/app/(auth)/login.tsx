@@ -1,13 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Sprout } from "lucide-react-native";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
+
+const APP_LOGO = require("../../../assets/icon.png");
+
 import { AppButton, AppCard, AppInput, FadeInSlide, LanguageToggle, ScreenWrapper } from "@/components/ui";
 import { COLORS, DEFAULT_COUNTRY_CODE, FONT_SIZES, OTP_PURPOSE, RADIUS, ROUTES, SPACING } from "@/constants";
 import { authService } from "@/services";
+import { showErrorToast } from "@/store";
 import { extractApiErrorMessage } from "@/utils";
 import { sendOtpSchema, type TSendOtpFormValues } from "@/validations";
 
@@ -43,7 +46,7 @@ export default function LoginScreen() {
             });
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -60,9 +63,9 @@ export default function LoginScreen() {
             <FadeInSlide delay={40}>
                 <View style={styles.hero}>
                     <View style={styles.logoCircle}>
-                        <Sprout size={36} color={COLORS.primary} />
+                        <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" />
                     </View>
-                    <Text style={styles.appName}>{t("common.appName")}</Text>
+                    <Text style={styles.appName}>{t("common.brandName")}</Text>
                     <Text style={styles.tagline}>{t("common.appTagline")}</Text>
                 </View>
             </FadeInSlide>
@@ -114,12 +117,17 @@ const styles = StyleSheet.create({
         width: 76,
         height: 76,
         borderRadius: RADIUS.xl,
-        backgroundColor: COLORS.primaryTint,
+        backgroundColor: COLORS.primary,
         alignItems: "center",
         justifyContent: "center",
         marginBottom: SPACING.md,
+        overflow: "hidden",
         borderWidth: 1.5,
         borderColor: COLORS.primary,
+    },
+    logoImg: {
+        width: "100%",
+        height: "100%",
     },
     appName: {
         fontSize: FONT_SIZES.xxl,

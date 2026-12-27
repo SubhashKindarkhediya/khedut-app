@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { COLORS, FONT_SIZES, LANGUAGE_OPTIONS, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
-import { useAppStore } from "../../store";
+import { authService } from "../../services";
+import { useAppStore, useAuthStore } from "../../store";
 
 /**
  * Compact header language dropdown pill (e.g. "GU ▾") matching clean mobile headers.
@@ -12,6 +13,8 @@ export const LanguageDropdown = () => {
     const { t } = useTranslation();
     const language = useAppStore((state) => state.language);
     const setLanguage = useAppStore((state) => state.setLanguage);
+    const user = useAuthStore((state) => state.user);
+    const updateUser = useAuthStore((state) => state.updateUser);
     const [visible, setVisible] = useState(false);
 
     const activeCodeLabel = language.toUpperCase();
@@ -40,6 +43,10 @@ export const LanguageDropdown = () => {
                                     key={option.code}
                                     onPress={() => {
                                         void setLanguage(option.code);
+                                        if (user?.id) {
+                                            updateUser({ ...user, language: option.code });
+                                            void authService.updateProfile(user.id, { language: option.code }).catch(() => undefined);
+                                        }
                                         setVisible(false);
                                     }}
                                     style={[styles.optionRow, isSelected && styles.optionRowSelected]}

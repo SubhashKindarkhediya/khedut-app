@@ -21,17 +21,17 @@ const STATUS_STYLE_MAP: Record<PAYMENT_STATUS, { bg: string; text: string }> = {
 const renderCategoryIcon = (category: INCOME_CATEGORY) => {
     switch (category) {
         case INCOME_CATEGORY.CROP_SALE:
-            return { bg: COLORS.primaryTint, icon: <Sprout size={20} color={COLORS.primary} /> };
+            return { bg: COLORS.primaryTint, icon: <Sprout size={18} color={COLORS.primary} /> };
         case INCOME_CATEGORY.BY_PRODUCT:
-            return { bg: COLORS.mintGreenTint, icon: <Package size={20} color={COLORS.mintGreen} /> };
+            return { bg: COLORS.mintGreenTint, icon: <Package size={18} color={COLORS.mintGreen} /> };
         case INCOME_CATEGORY.GOVT_SUBSIDY:
-            return { bg: COLORS.infoBlueTint, icon: <Landmark size={20} color={COLORS.infoBlue} /> };
+            return { bg: COLORS.infoBlueTint, icon: <Landmark size={18} color={COLORS.infoBlue} /> };
         case INCOME_CATEGORY.INSURANCE:
-            return { bg: COLORS.peachTint, icon: <ShieldCheck size={20} color={COLORS.peach} /> };
+            return { bg: COLORS.peachTint, icon: <ShieldCheck size={18} color={COLORS.peach} /> };
         case INCOME_CATEGORY.RENT_OUT:
-            return { bg: COLORS.accentTint, icon: <Tractor size={20} color={COLORS.warning} /> };
+            return { bg: COLORS.accentTint, icon: <Tractor size={18} color={COLORS.warning} /> };
         default:
-            return { bg: COLORS.surfaceMuted, icon: <Wallet size={20} color={COLORS.textSecondary} /> };
+            return { bg: COLORS.surfaceMuted, icon: <Wallet size={18} color={COLORS.textSecondary} /> };
     }
 };
 
@@ -53,70 +53,77 @@ export const IncomeCard = ({ income, onPress, onReceivePress }: IIncomeCardProps
                     .join(", ") + (income.allocations.length > 2 ? ` +${income.allocations.length - 2}` : "")
               : null;
 
+    const hasMetaLine = Boolean(income.farm?.name || cropsSummary || income.contact?.name || photoCount > 0);
+
     return (
-        <ScalePressable onPress={onPress} activeScale={0.98}>
+        <ScalePressable onPress={onPress} activeScale={0.985}>
             <View style={styles.card}>
-                <View style={styles.topRow}>
+                <View style={styles.mainRow}>
                     <View style={[styles.iconBox, { backgroundColor: iconMeta.bg }]}>{iconMeta.icon}</View>
 
-                    <View style={styles.titleCol}>
-                        <Text style={styles.titleText} numberOfLines={1}>
-                            {income.title}
-                        </Text>
-                        <Text style={styles.metaDateLine} numberOfLines={1}>
-                            {formatDisplayDate(income.incomeDate)} • {t(`incomes.categories.${income.category}`)}
-                        </Text>
-                    </View>
+                    <View style={styles.contentCol}>
+                        <View style={styles.lineOneRow}>
+                            <Text style={styles.titleText} numberOfLines={1}>
+                                {income.title}
+                            </Text>
+                            <View style={styles.amountArrowGroup}>
+                                <Text style={styles.totalAmount}>{formatRupees(income.totalAmount)}</Text>
+                                <ChevronRight size={15} color={COLORS.textMuted} />
+                            </View>
+                        </View>
 
-                    <View style={[styles.statusPill, { backgroundColor: statusPalette.bg }]}>
-                        <Text style={[styles.statusText, { color: statusPalette.text }]}>{t(`incomes.statuses.${income.paymentStatus}`)}</Text>
-                    </View>
-                </View>
+                        <View style={styles.lineTwoRow}>
+                            <Text style={styles.metaDateLine} numberOfLines={1}>
+                                {formatDisplayDate(income.incomeDate)} • {t(`incomes.categories.${income.category}`)}
+                            </Text>
+                            <View style={[styles.statusPill, { backgroundColor: statusPalette.bg }]}>
+                                <Text style={[styles.statusText, { color: statusPalette.text }]}>{t(`incomes.statuses.${income.paymentStatus}`)}</Text>
+                            </View>
+                        </View>
 
-                <View style={styles.tagsRow}>
-                    {income.farm?.name ? (
-                        <View style={styles.tagPill}>
-                            <LandPlot size={11} color={COLORS.primary} />
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {income.farm.name}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {cropsSummary ? (
-                        <View style={styles.tagPill}>
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {cropsSummary}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {income.contact?.name ? (
-                        <View style={styles.tagPill}>
-                            <UserCheck size={11} color={COLORS.infoBlue} />
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {income.contact.name}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {photoCount > 0 ? (
-                        <View style={[styles.tagPill, { backgroundColor: COLORS.primaryTint }]}>
-                            <ImageIcon size={11} color={COLORS.primary} />
-                            <Text style={[styles.tagText, { color: COLORS.primary }]}>{photoCount}</Text>
-                        </View>
-                    ) : null}
-                </View>
-
-                <View style={styles.footerRow}>
-                    <View style={styles.amountCol}>
-                        <Text style={styles.totalAmount}>{formatRupees(income.totalAmount)}</Text>
-                        {pendingNumeric > 0 ? (
-                            <Text style={styles.pendingText}>
-                                {t("incomes.pendingLabel")}: {formatRupees(pendingNumeric)}
-                            </Text>
+                        {hasMetaLine ? (
+                            <View style={styles.inlineMetaRow}>
+                                {income.farm?.name ? (
+                                    <View style={styles.inlineChip}>
+                                        <LandPlot size={11} color={COLORS.primary} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {income.farm.name}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                {cropsSummary ? (
+                                    <Text style={styles.inlineChipText} numberOfLines={1}>
+                                        {income.farm?.name ? "• " : ""}
+                                        {cropsSummary}
+                                    </Text>
+                                ) : null}
+                                {income.contact?.name ? (
+                                    <View style={styles.inlineChip}>
+                                        {income.farm?.name || cropsSummary ? <Text style={styles.dotSep}>•</Text> : null}
+                                        <UserCheck size={11} color={COLORS.infoBlue} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {income.contact.name}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                {photoCount > 0 ? (
+                                    <View style={styles.photoCountChip}>
+                                        <ImageIcon size={10} color={COLORS.primary} />
+                                        <Text style={styles.photoCountText}>{photoCount}</Text>
+                                    </View>
+                                ) : null}
+                            </View>
                         ) : null}
                     </View>
+                </View>
 
-                    <View style={styles.footerRight}>
-                        {pendingNumeric > 0 && onReceivePress ? (
+                {pendingNumeric > 0 ? (
+                    <View style={styles.footerRow}>
+                        <Text style={styles.pendingText}>
+                            {t("incomes.pendingLabel")}: {formatRupees(pendingNumeric)}
+                        </Text>
+
+                        {onReceivePress ? (
                             <Pressable
                                 onPress={(e) => {
                                     e.stopPropagation();
@@ -125,13 +132,12 @@ export const IncomeCard = ({ income, onPress, onReceivePress }: IIncomeCardProps
                                 style={styles.receiveNowBtn}
                                 hitSlop={6}
                             >
-                                <Wallet size={13} color={COLORS.success} />
+                                <Wallet size={12} color={COLORS.success} />
                                 <Text style={styles.receiveNowText}>{t("incomes.receiveNowBtn")}</Text>
                             </Pressable>
                         ) : null}
-                        <ChevronRight size={17} color={COLORS.textMuted} />
                     </View>
-                </View>
+                ) : null}
             </View>
         </ScalePressable>
     );
@@ -140,100 +146,127 @@ export const IncomeCard = ({ income, onPress, onReceivePress }: IIncomeCardProps
 const styles = StyleSheet.create({
     card: {
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
-        padding: SPACING.md,
-        marginBottom: SPACING.sm + 2,
+        paddingHorizontal: SPACING.md - 2,
+        paddingVertical: SPACING.sm + 1,
+        marginBottom: SPACING.xs + 3,
         shadowColor: "#1F2937",
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
+        shadowOpacity: 0.03,
+        shadowRadius: 2,
         elevation: 1,
     },
-    topRow: {
+    mainRow: {
         flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.sm,
+        alignItems: "flex-start",
+        gap: SPACING.sm + 2,
     },
     iconBox: {
-        width: 40,
-        height: 40,
-        borderRadius: RADIUS.md,
+        width: 36,
+        height: 36,
+        borderRadius: RADIUS.sm + 2,
         alignItems: "center",
         justifyContent: "center",
+        marginTop: 1,
     },
-    titleCol: {
+    contentCol: {
         flex: 1,
+        gap: 3,
+    },
+    lineOneRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACING.sm,
     },
     titleText: {
-        fontSize: FONT_SIZES.md,
+        flex: 1,
+        fontSize: FONT_SIZES.md - 1,
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
+    amountArrowGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 2,
+    },
+    totalAmount: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: "900",
+        color: COLORS.success,
+    },
+    lineTwoRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACING.sm,
+    },
     metaDateLine: {
-        fontSize: FONT_SIZES.xs,
+        flex: 1,
+        fontSize: 11.5,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginTop: 2,
     },
     statusPill: {
-        paddingHorizontal: 9,
-        paddingVertical: 4,
+        paddingHorizontal: 7,
+        paddingVertical: 1.5,
         borderRadius: RADIUS.pill,
     },
     statusText: {
-        fontSize: 11,
+        fontSize: 10.5,
         fontWeight: "800",
     },
-    tagsRow: {
+    inlineMetaRow: {
         flexDirection: "row",
         flexWrap: "wrap",
-        gap: 6,
-        marginTop: SPACING.sm,
+        alignItems: "center",
+        gap: 5,
+        marginTop: 1,
     },
-    tagPill: {
+    inlineChip: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        backgroundColor: COLORS.surfaceMuted,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: RADIUS.pill,
-        maxWidth: "70%",
+        gap: 3,
+        flexShrink: 1,
     },
-    tagText: {
-        fontSize: 11,
-        fontWeight: "700",
+    inlineChipText: {
+        fontSize: 11.5,
+        fontWeight: "600",
         color: COLORS.textSecondary,
+    },
+    dotSep: {
+        fontSize: 11,
+        color: COLORS.textMuted,
+    },
+    photoCountChip: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
+        backgroundColor: COLORS.primaryTint,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: RADIUS.pill,
+    },
+    photoCountText: {
+        fontSize: 10.5,
+        fontWeight: "700",
+        color: COLORS.primary,
     },
     footerRow: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: SPACING.sm + 2,
-        paddingTop: SPACING.sm,
+        marginTop: SPACING.xs + 2,
+        paddingTop: SPACING.xs + 2,
         borderTopWidth: 1,
         borderTopColor: COLORS.surfaceMuted,
     },
-    amountCol: {
-        flex: 1,
-    },
-    totalAmount: {
-        fontSize: FONT_SIZES.lg,
-        fontWeight: "900",
-        color: COLORS.success,
-    },
     pendingText: {
-        fontSize: FONT_SIZES.xs,
+        fontSize: 12,
         fontWeight: "700",
         color: COLORS.warning,
-        marginTop: 1,
-    },
-    footerRight: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
     },
     receiveNowBtn: {
         flexDirection: "row",
@@ -243,7 +276,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: COLORS.success,
         paddingHorizontal: 10,
-        paddingVertical: 5,
+        paddingVertical: 3.5,
         borderRadius: RADIUS.pill,
     },
     receiveNowText: {

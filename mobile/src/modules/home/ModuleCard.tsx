@@ -1,9 +1,10 @@
-import { ArrowRight, Sprout } from "lucide-react-native";
+import { ArrowRight } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { ScalePressable } from "@/components/ui";
 import { COLORS, FONT_SIZES, RADIUS, SPACING } from "@/constants";
+import { KhetiHisabIcon } from "./KhetiHisabIcon";
 
 interface IHeroFarmingCardProps {
     title: string;
@@ -20,7 +21,7 @@ export const HeroFarmingCard = ({ title, description, ctaLabel, onPress }: IHero
                 <View style={styles.heroDecorCircleSmall} />
 
                 <View style={styles.heroIconBox}>
-                    <Sprout size={22} color={COLORS.textOnPrimary} />
+                    <KhetiHisabIcon size={34} />
                 </View>
 
                 <Text style={styles.heroTitle}>{title}</Text>
@@ -97,12 +98,17 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: RADIUS.md,
-        backgroundColor: "rgba(255, 255, 255, 0.14)",
+        backgroundColor: COLORS.background,
         borderWidth: 1,
-        borderColor: "rgba(247, 223, 110, 0.28)",
+        borderColor: "rgba(255, 255, 255, 0.5)",
         alignItems: "center",
         justifyContent: "center",
-        marginBottom: SPACING.md,
+        marginBottom: SPACING.sm + 2,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 3,
+        elevation: 2,
     },
     heroTitle: {
         fontSize: FONT_SIZES.xl + 2,

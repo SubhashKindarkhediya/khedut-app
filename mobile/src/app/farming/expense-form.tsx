@@ -3,13 +3,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft, Camera, Check, Image as ImageIcon, Trash2, X } from "lucide-react-native";
+import { ArrowLeft, Check, Trash2 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper } from "@/components/ui";
-import { resolveServerFileUrl } from "@/configs/env";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
 import {
     COLORS,
     CONTACT_TYPE,
@@ -27,8 +26,9 @@ import {
     SPACING,
     TOUCH_TARGET,
 } from "@/constants";
+import { BillPhotosField } from "@/modules/farming/BillPhotosField";
 import { contactService, cropService, expenseService, farmService, uploadService, userFarmMetaService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, useAppStore } from "@/store";
 import type { ICreateExpensePayload, IUpdateExpensePayload } from "@/types";
 import { extractApiErrorMessage, extractFirstFormError, formatRupees, getActiveContactsList, getOpenFarmsForYear, getTodayIsoDate, sanitizeDecimalInput } from "@/utils";
 import { expenseFormSchema, type TExpenseFormValues, toRupeePaise } from "@/validations";
@@ -377,72 +377,16 @@ export default function ExpenseFormScreen() {
         return selectedCropIds.reduce((sum, id) => sum + toRupeePaise(customAllocations[id]), 0);
     }, [selectedCropIds, customAllocations]);
 
-    const handlePickBillPhoto = async (sourceType: "camera" | "gallery") => {
-        const remainingSlots = MAX_BILL_PHOTOS - currentAttachmentUrls.length;
-        if (remainingSlots <= 0) {
-            Alert.alert(t("common.error"), t("expenses.maxPhotosReached"));
-            return;
-        }
-        try {
-            if (sourceType === "camera") {
-                const perm = await ImagePicker.requestCameraPermissionsAsync();
-                if (!perm.granted) {
-                    Alert.alert(t("expenses.permissionDeniedTitle"), t("expenses.cameraPermissionDenied"));
-                    return;
-                }
-            } else {
-                const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-                if (!perm.granted) {
-                    Alert.alert(t("expenses.permissionDeniedTitle"), t("expenses.galleryPermissionDenied"));
-                    return;
-                }
-            }
-
-            if (!isEditMode) {
-                await AsyncStorage.setItem(EXPENSE_DRAFT_STORAGE_KEY, JSON.stringify(getValues()));
-            }
-
-            const result =
-                sourceType === "camera"
-                    ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.75 })
-                    : await ImagePicker.launchImageLibraryAsync({
-                          mediaTypes: ["images"],
-                          quality: 0.75,
-                          allowsMultipleSelection: true,
-                          selectionLimit: remainingSlots,
-                      });
-
-            if (result.canceled || !result.assets?.length) {
-                return;
-            }
-
-            setIsUploadingPhoto(true);
-            const uploadedUrls: string[] = [];
-            for (const asset of result.assets.slice(0, remainingSlots)) {
-                const uploaded = await uploadService.uploadImage({
-                    uri: asset.uri,
-                    mimeType: asset.mimeType,
-                    fileName: asset.fileName,
-                });
-                uploadedUrls.push(uploaded.url);
-            }
-            const nextUrls = [...currentAttachmentUrls, ...uploadedUrls].slice(0, MAX_BILL_PHOTOS);
-            setValue("attachmentUrls", nextUrls);
-            if (!isEditMode) {
-                await AsyncStorage.setItem(EXPENSE_DRAFT_STORAGE_KEY, JSON.stringify({ ...getValues(), attachmentUrls: nextUrls }));
-            }
-        } catch (error) {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
-        } finally {
-            setIsUploadingPhoto(false);
-        }
-    };
-
-    const removePhotoAt = (indexToRemove: number) => {
-        const nextUrls = currentAttachmentUrls.filter((_, idx) => idx !== indexToRemove);
+    const handlePhotosChange = (nextUrls: string[]) => {
         setValue("attachmentUrls", nextUrls);
         if (!isEditMode) {
             void AsyncStorage.setItem(EXPENSE_DRAFT_STORAGE_KEY, JSON.stringify({ ...getValues(), attachmentUrls: nextUrls }));
+        }
+    };
+
+    const handleBeforeLaunchPicker = async () => {
+        if (!isEditMode) {
+            await AsyncStorage.setItem(EXPENSE_DRAFT_STORAGE_KEY, JSON.stringify(getValues()));
         }
     };
 
@@ -456,7 +400,12 @@ export default function ExpenseFormScreen() {
     };
 
     const toggleCropSelection = (cropId: string) => {
+        const exists = selectedCropIds.includes(cropId);
         if (selectedScope === EXPENSE_ALLOCATION_SCOPE.SINGLE_CROP) {
+            if (exists) {
+                setValue("cropIds", [], { shouldValidate: true });
+                return;
+            }
             setValue("cropIds", [cropId], { shouldValidate: true });
             const pickedCrop = crops.find((c) => c.id === cropId);
             if (pickedCrop && !selectedFarmId) {
@@ -464,7 +413,6 @@ export default function ExpenseFormScreen() {
             }
             return;
         }
-        const exists = selectedCropIds.includes(cropId);
         const updated = exists ? selectedCropIds.filter((id) => id !== cropId) : [...selectedCropIds, cropId];
         setValue("cropIds", updated, { shouldValidate: true });
     };
@@ -596,24 +544,31 @@ export default function ExpenseFormScreen() {
                 queryClient.invalidateQueries({ queryKey: ["expenses"] }),
                 queryClient.invalidateQueries({ queryKey: ["contacts"] }),
                 queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+                queryClient.invalidateQueries({ queryKey: ["pendingDues"] }),
+                queryClient.invalidateQueries({ queryKey: ["settlementCalculate"] }),
                 ...(expenseId ? [queryClient.invalidateQueries({ queryKey: ["expense", expenseId] })] : []),
             ]);
             router.back();
         },
         onError: (error) => {
             const msg = error instanceof Error && !("response" in error) ? error.message : extractApiErrorMessage(error);
-            Alert.alert(t("common.error"), msg);
+            showErrorToast(msg);
         },
     });
 
     const deleteMutation = useMutation({
         mutationFn: () => expenseService.remove(expenseId as string),
         onSuccess: async () => {
-            await Promise.all([queryClient.invalidateQueries({ queryKey: ["expenses"] }), queryClient.invalidateQueries({ queryKey: ["dashboard"] })]);
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["expenses"] }),
+                queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+                queryClient.invalidateQueries({ queryKey: ["pendingDues"] }),
+                queryClient.invalidateQueries({ queryKey: ["settlementCalculate"] }),
+            ]);
             router.replace(ROUTES.FARMING_EXPENSES);
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -650,7 +605,7 @@ export default function ExpenseFormScreen() {
                             (values) => saveMutation.mutate(values),
                             (formErrors) => {
                                 const firstKey = extractFirstFormError(formErrors);
-                                Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.amountInvalid"));
+                                showErrorToast(firstKey ? t(firstKey) : t("validation.amountInvalid"));
                             },
                         )}
                         loading={saveMutation.isPending || deleteMutation.isPending || isUploadingPhoto}
@@ -669,6 +624,8 @@ export default function ExpenseFormScreen() {
                     </Pressable>
                 ) : null}
             </View>
+
+            {!isEditMode ? <ViewingOldYearBanner /> : null}
 
             {isLoadingInitial ? (
                 <View style={styles.centerLoader}>
@@ -1039,7 +996,7 @@ export default function ExpenseFormScreen() {
                                             maxLength={10}
                                             value={value}
                                             onBlur={onBlur}
-                                            onChangeText={onChange}
+                                            onChangeText={(txt) => onChange(txt.replace(/[^0-9]/g, ""))}
                                             containerStyle={styles.lastField}
                                             error={errors.newShopPhone?.message ? t(errors.newShopPhone.message) : undefined}
                                         />
@@ -1060,7 +1017,12 @@ export default function ExpenseFormScreen() {
                                     return (
                                         <Pressable
                                             key={choice}
-                                            onPress={() => setValue("paymentChoice", choice, { shouldValidate: true })}
+                                            onPress={() => {
+                                                setValue("paymentChoice", choice, { shouldValidate: true });
+                                                if (choice === "FULL") {
+                                                    setValue("paidAmount", "");
+                                                }
+                                            }}
                                             style={[styles.scopePill, isActive && styles.scopePillActive]}
                                         >
                                             <Text style={[styles.scopePillText, isActive && styles.scopePillTextActive]}>{t(`expenses.paymentChoices.${choice}`)}</Text>
@@ -1131,41 +1093,8 @@ export default function ExpenseFormScreen() {
                         </AppCard>
                     ) : null}
 
-                    {/* Section 6: Multiple Bill Photos & Notes */}
+                    {/* Section 6: Notes & Multiple Bill Photos */}
                     <AppCard style={styles.card}>
-                        <Text style={styles.fieldLabel}>{t("expenses.billPhotosLabel")}</Text>
-
-                        {currentAttachmentUrls.length > 0 ? (
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.photosStrip} contentContainerStyle={styles.photosStripContent}>
-                                {currentAttachmentUrls.map((photoPath, idx) => (
-                                    <View key={photoPath} style={styles.photoThumbCard}>
-                                        <Image source={{ uri: resolveServerFileUrl(photoPath) || undefined }} style={styles.photoThumbSquare} resizeMode="cover" />
-                                        <Pressable onPress={() => removePhotoAt(idx)} style={styles.photoRemoveBadge} hitSlop={8}>
-                                            <X size={13} color={COLORS.textOnPrimary} />
-                                        </Pressable>
-                                    </View>
-                                ))}
-                            </ScrollView>
-                        ) : null}
-
-                        {isUploadingPhoto ? (
-                            <View style={styles.uploadingBox}>
-                                <ActivityIndicator size="small" color={COLORS.primary} />
-                                <Text style={styles.uploadingText}>{t("expenses.uploadingPhoto")}</Text>
-                            </View>
-                        ) : currentAttachmentUrls.length < MAX_BILL_PHOTOS ? (
-                            <View style={styles.photoButtonsRow}>
-                                <Pressable onPress={() => void handlePickBillPhoto("camera")} style={styles.photoPickBtn}>
-                                    <Camera size={18} color={COLORS.primary} />
-                                    <Text style={styles.photoPickBtnText}>{t("expenses.takePhoto")}</Text>
-                                </Pressable>
-                                <Pressable onPress={() => void handlePickBillPhoto("gallery")} style={styles.photoPickBtn}>
-                                    <ImageIcon size={18} color={COLORS.primary} />
-                                    <Text style={styles.photoPickBtnText}>{t("expenses.pickFromGallery")}</Text>
-                                </Pressable>
-                            </View>
-                        ) : null}
-
                         <Controller
                             control={control}
                             name="notes"
@@ -1181,6 +1110,15 @@ export default function ExpenseFormScreen() {
                                     containerStyle={styles.lastField}
                                 />
                             )}
+                        />
+
+                        <BillPhotosField
+                            label={t("expenses.billPhotosLabel")}
+                            urls={currentAttachmentUrls}
+                            onChange={handlePhotosChange}
+                            maxPhotos={MAX_BILL_PHOTOS}
+                            onBeforeLaunchPicker={handleBeforeLaunchPicker}
+                            isUploadingExternal={isUploadingPhoto}
                         />
                     </AppCard>
                 </>
@@ -1335,77 +1273,6 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         borderRadius: RADIUS.sm,
         marginTop: SPACING.sm,
-    },
-    uploadingBox: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: SPACING.sm,
-        backgroundColor: COLORS.primaryTint,
-        borderRadius: RADIUS.md,
-        paddingVertical: SPACING.md,
-        marginBottom: SPACING.md,
-    },
-    uploadingText: {
-        fontSize: FONT_SIZES.sm,
-        fontWeight: "700",
-        color: COLORS.primary,
-    },
-    photoButtonsRow: {
-        flexDirection: "row",
-        gap: SPACING.sm,
-        marginBottom: SPACING.md,
-    },
-    photoPickBtn: {
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        minHeight: TOUCH_TARGET.smallHeight,
-        backgroundColor: COLORS.primaryTint,
-        borderWidth: 1,
-        borderColor: "#B7DFC2",
-        borderRadius: RADIUS.md,
-        paddingHorizontal: SPACING.sm,
-    },
-    photoPickBtnText: {
-        fontSize: FONT_SIZES.xs + 1,
-        fontWeight: "700",
-        color: COLORS.primary,
-    },
-    photosStrip: {
-        flexGrow: 0,
-        marginBottom: SPACING.sm,
-    },
-    photosStripContent: {
-        flexDirection: "row",
-        gap: SPACING.sm,
-    },
-    photoThumbCard: {
-        width: 104,
-        height: 104,
-        borderRadius: RADIUS.md,
-        overflow: "hidden",
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        position: "relative",
-        backgroundColor: COLORS.surfaceMuted,
-    },
-    photoThumbSquare: {
-        width: "100%",
-        height: "100%",
-    },
-    photoRemoveBadge: {
-        position: "absolute",
-        top: 5,
-        right: 5,
-        width: 24,
-        height: 24,
-        borderRadius: RADIUS.pill,
-        backgroundColor: "rgba(185, 28, 28, 0.92)",
-        alignItems: "center",
-        justifyContent: "center",
     },
     scopeRow: {
         flexDirection: "row",

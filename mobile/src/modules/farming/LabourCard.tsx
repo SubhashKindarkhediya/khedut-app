@@ -42,84 +42,99 @@ export const LabourCard = ({ labour, onPress, onPayPress }: ILabourCardProps) =>
                     .join(", ") + (allocations.length > 2 ? ` +${allocations.length - 2}` : "")
               : null;
 
+    const workerParts: string[] = [];
+    if (labour.workerCount > 0) {
+        workerParts.push(t("labours.workersShort", { count: labour.workerCount }));
+    }
+    if (labour.halfDayWorkerCount && labour.halfDayWorkerCount > 0) {
+        workerParts.push(t("labours.halfWorkersShort", { count: labour.halfDayWorkerCount }));
+    }
+    const workersLabel = workerParts.join(" + ");
+    const daysLabel = labour.days && Number(labour.days) > 0 && labour.workerCount > 0 ? t("labours.daysShort", { days: Number(labour.days) }) : null;
+
+    const hasMetaLine = Boolean(workersLabel || daysLabel || labour.farm?.name || cropsSummary || labour.contact?.name);
+
     return (
-        <ScalePressable onPress={onPress} activeScale={0.98}>
+        <ScalePressable onPress={onPress} activeScale={0.985}>
             <View style={styles.card}>
-                <View style={styles.topRow}>
+                <View style={styles.mainRow}>
                     <View style={[styles.iconBox, { backgroundColor: wagePalette.bg }]}>
-                        <HardHat size={20} color={wagePalette.text} />
+                        <HardHat size={18} color={wagePalette.text} />
                     </View>
 
-                    <View style={styles.titleCol}>
-                        <Text style={styles.workTitle} numberOfLines={1}>
-                            {labour.workTitle}
-                        </Text>
-                        <Text style={styles.metaDateLine} numberOfLines={1}>
-                            {formatDisplayDate(labour.workDate)} • {t(`labours.wageTypes.${labour.wageType}`)}
-                        </Text>
-                    </View>
+                    <View style={styles.contentCol}>
+                        <View style={styles.lineOneRow}>
+                            <Text style={styles.workTitle} numberOfLines={1}>
+                                {labour.workTitle}
+                            </Text>
+                            <View style={styles.amountArrowGroup}>
+                                <Text style={styles.totalAmount}>{formatRupees(labour.totalAmount)}</Text>
+                                <ChevronRight size={15} color={COLORS.textMuted} />
+                            </View>
+                        </View>
 
-                    <View style={[styles.statusPill, { backgroundColor: statusPalette.bg }]}>
-                        <Text style={[styles.statusText, { color: statusPalette.text }]}>{t(`expenses.statuses.${labour.paymentStatus}`)}</Text>
-                    </View>
-                </View>
+                        <View style={styles.lineTwoRow}>
+                            <Text style={styles.metaDateLine} numberOfLines={1}>
+                                {formatDisplayDate(labour.workDate)} • {t(`labours.wageTypes.${labour.wageType}`)}
+                            </Text>
+                            <View style={[styles.statusPill, { backgroundColor: statusPalette.bg }]}>
+                                <Text style={[styles.statusText, { color: statusPalette.text }]}>{t(`expenses.statuses.${labour.paymentStatus}`)}</Text>
+                            </View>
+                        </View>
 
-                <View style={styles.tagsRow}>
-                    {labour.workerCount > 0 ? (
-                        <View style={styles.tagPill}>
-                            <Users size={11} color={COLORS.infoBlue} />
-                            <Text style={styles.tagText}>{t("labours.workersShort", { count: labour.workerCount })}</Text>
-                        </View>
-                    ) : null}
-                    {labour.halfDayWorkerCount && labour.halfDayWorkerCount > 0 ? (
-                        <View style={[styles.tagPill, { backgroundColor: COLORS.warningTint }]}>
-                            <Users size={11} color={COLORS.warning} />
-                            <Text style={[styles.tagText, { color: COLORS.warning }]}>{t("labours.halfWorkersShort", { count: labour.halfDayWorkerCount })}</Text>
-                        </View>
-                    ) : null}
-                    {labour.days && Number(labour.days) > 0 && labour.workerCount > 0 ? (
-                        <View style={styles.tagPill}>
-                            <Calendar size={11} color={COLORS.textSecondary} />
-                            <Text style={styles.tagText}>{t("labours.daysShort", { days: Number(labour.days) })}</Text>
-                        </View>
-                    ) : null}
-                    {labour.farm?.name ? (
-                        <View style={styles.tagPill}>
-                            <LandPlot size={11} color={COLORS.primary} />
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {labour.farm.name}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {cropsSummary ? (
-                        <View style={styles.tagPill}>
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {cropsSummary}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {labour.contact?.name ? (
-                        <View style={styles.tagPill}>
-                            <UserCheck size={11} color={COLORS.peach} />
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {labour.contact.name}
-                            </Text>
-                        </View>
-                    ) : null}
-                </View>
-
-                <View style={styles.footerRow}>
-                    <View style={styles.amountCol}>
-                        <Text style={styles.totalAmount}>{formatRupees(labour.totalAmount)}</Text>
-                        {pendingNumeric > 0 ? (
-                            <Text style={styles.pendingText}>
-                                {t("labours.pendingLabel")}: {formatRupees(pendingNumeric)}
-                            </Text>
+                        {hasMetaLine ? (
+                            <View style={styles.inlineMetaRow}>
+                                {workersLabel ? (
+                                    <View style={styles.inlineChip}>
+                                        <Users size={11} color={COLORS.infoBlue} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {workersLabel}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                {daysLabel ? (
+                                    <View style={styles.inlineChip}>
+                                        {workersLabel ? <Text style={styles.dotSep}>•</Text> : null}
+                                        <Calendar size={11} color={COLORS.textSecondary} />
+                                        <Text style={styles.inlineChipText}>{daysLabel}</Text>
+                                    </View>
+                                ) : null}
+                                {labour.farm?.name ? (
+                                    <View style={styles.inlineChip}>
+                                        {workersLabel || daysLabel ? <Text style={styles.dotSep}>•</Text> : null}
+                                        <LandPlot size={11} color={COLORS.primary} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {labour.farm.name}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                {cropsSummary ? (
+                                    <Text style={styles.inlineChipText} numberOfLines={1}>
+                                        {workersLabel || daysLabel || labour.farm?.name ? "• " : ""}
+                                        {cropsSummary}
+                                    </Text>
+                                ) : null}
+                                {labour.contact?.name ? (
+                                    <View style={styles.inlineChip}>
+                                        {workersLabel || daysLabel || labour.farm?.name || cropsSummary ? <Text style={styles.dotSep}>•</Text> : null}
+                                        <UserCheck size={11} color={COLORS.peach} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {labour.contact.name}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                            </View>
                         ) : null}
                     </View>
+                </View>
 
-                    <View style={styles.footerRight}>
-                        {pendingNumeric > 0 && onPayPress ? (
+                {pendingNumeric > 0 ? (
+                    <View style={styles.footerRow}>
+                        <Text style={styles.pendingText}>
+                            {t("labours.pendingLabel")}: {formatRupees(pendingNumeric)}
+                        </Text>
+
+                        {onPayPress ? (
                             <Pressable
                                 onPress={(e) => {
                                     e.stopPropagation();
@@ -128,13 +143,12 @@ export const LabourCard = ({ labour, onPress, onPayPress }: ILabourCardProps) =>
                                 style={styles.payNowBtn}
                                 hitSlop={6}
                             >
-                                <Wallet size={13} color={COLORS.primary} />
+                                <Wallet size={12} color={COLORS.primary} />
                                 <Text style={styles.payNowText}>{t("expenses.payNowBtn")}</Text>
                             </Pressable>
                         ) : null}
-                        <ChevronRight size={17} color={COLORS.textMuted} />
                     </View>
-                </View>
+                ) : null}
             </View>
         </ScalePressable>
     );
@@ -143,100 +157,113 @@ export const LabourCard = ({ labour, onPress, onPayPress }: ILabourCardProps) =>
 const styles = StyleSheet.create({
     card: {
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
-        padding: SPACING.md,
-        marginBottom: SPACING.sm + 2,
+        paddingHorizontal: SPACING.md - 2,
+        paddingVertical: SPACING.sm + 1,
+        marginBottom: SPACING.xs + 3,
         shadowColor: "#1F2937",
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
+        shadowOpacity: 0.03,
+        shadowRadius: 2,
         elevation: 1,
     },
-    topRow: {
+    mainRow: {
         flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.sm,
+        alignItems: "flex-start",
+        gap: SPACING.sm + 2,
     },
     iconBox: {
-        width: 40,
-        height: 40,
-        borderRadius: RADIUS.md,
+        width: 36,
+        height: 36,
+        borderRadius: RADIUS.sm + 2,
         alignItems: "center",
         justifyContent: "center",
+        marginTop: 1,
     },
-    titleCol: {
+    contentCol: {
         flex: 1,
+        gap: 3,
+    },
+    lineOneRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACING.sm,
     },
     workTitle: {
-        fontSize: FONT_SIZES.md,
+        flex: 1,
+        fontSize: FONT_SIZES.md - 1,
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
+    amountArrowGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 2,
+    },
+    totalAmount: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: "900",
+        color: COLORS.textPrimary,
+    },
+    lineTwoRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACING.sm,
+    },
     metaDateLine: {
-        fontSize: FONT_SIZES.xs,
+        flex: 1,
+        fontSize: 11.5,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginTop: 2,
     },
     statusPill: {
-        paddingHorizontal: 9,
-        paddingVertical: 4,
+        paddingHorizontal: 7,
+        paddingVertical: 1.5,
         borderRadius: RADIUS.pill,
     },
     statusText: {
-        fontSize: 11,
+        fontSize: 10.5,
         fontWeight: "800",
     },
-    tagsRow: {
+    inlineMetaRow: {
         flexDirection: "row",
         flexWrap: "wrap",
-        gap: 6,
-        marginTop: SPACING.sm,
+        alignItems: "center",
+        gap: 5,
+        marginTop: 1,
     },
-    tagPill: {
+    inlineChip: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        backgroundColor: COLORS.surfaceMuted,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: RADIUS.pill,
-        maxWidth: "70%",
+        gap: 3,
+        flexShrink: 1,
     },
-    tagText: {
-        fontSize: 11,
-        fontWeight: "700",
+    inlineChipText: {
+        fontSize: 11.5,
+        fontWeight: "600",
         color: COLORS.textSecondary,
+    },
+    dotSep: {
+        fontSize: 11,
+        color: COLORS.textMuted,
     },
     footerRow: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: SPACING.sm + 2,
-        paddingTop: SPACING.sm,
+        marginTop: SPACING.xs + 2,
+        paddingTop: SPACING.xs + 2,
         borderTopWidth: 1,
         borderTopColor: COLORS.surfaceMuted,
     },
-    amountCol: {
-        flex: 1,
-    },
-    totalAmount: {
-        fontSize: FONT_SIZES.lg,
-        fontWeight: "900",
-        color: COLORS.textPrimary,
-    },
     pendingText: {
-        fontSize: FONT_SIZES.xs,
+        fontSize: 12,
         fontWeight: "700",
         color: COLORS.danger,
-        marginTop: 1,
-    },
-    footerRight: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
     },
     payNowBtn: {
         flexDirection: "row",
@@ -246,7 +273,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: COLORS.primary,
         paddingHorizontal: 10,
-        paddingVertical: 5,
+        paddingVertical: 3.5,
         borderRadius: RADIUS.pill,
     },
     payNowText: {

@@ -8,15 +8,22 @@
         "icon": "./assets/icon.png",
         "userInterfaceStyle": "light",
         "ios": {
-            "supportsTablet": true
+            "bundleIdentifier": "com.khedutapp.mobile",
+            "supportsTablet": true,
+            "infoPlist": {
+                "NSMicrophoneUsageDescription": "Allow KhedutApp to access your microphone so you can speak to fill text fields.",
+                "NSSpeechRecognitionUsageDescription": "Allow KhedutApp to convert your speech into text in your selected language."
+            }
         },
         "android": {
+            "package": "com.khedutapp.mobile",
             "adaptiveIcon": {
                 "backgroundColor": "#E6F4FE",
                 "foregroundImage": "./assets/android-icon-foreground.png",
                 "backgroundImage": "./assets/android-icon-background.png",
                 "monochromeImage": "./assets/android-icon-monochrome.png"
             },
+            "permissions": ["android.permission.RECORD_AUDIO", "android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS"],
             "predictiveBackGestureEnabled": false
         },
         "web": {
@@ -30,7 +37,26 @@
                 {
                     "contactsPermission": "Allow KhedutApp to access your contacts to pick partners, landowners, shops, buyers, and workers."
                 }
-            ]
-        ]
+            ],
+            [
+                "expo-speech-recognition",
+                {
+                    "microphonePermission": "Allow KhedutApp to access your microphone so you can speak to fill text fields.",
+                    "speechRecognitionPermission": "Allow KhedutApp to convert your speech into text in your selected language.",
+                    "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+                }
+            ],
+            "expo-dev-client"
+        ],
+        "extra": {
+            "router": {
+                "asyncRoutes": {
+                    "web": true
+                }
+            },
+            "eas": {
+                "projectId": "c9c57c24-bd0d-423c-ac42-dd65bb7b2456"
+            }
+        }
     }
 }

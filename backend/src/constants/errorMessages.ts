@@ -70,6 +70,7 @@ export const CROP_ERROR_MESSAGES = {
     INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
     INVALID_PARENT_CROP: "Selected main crop was not found on this farm",
     SEASON_REQUIRED: "At least one season must be selected",
+    HAS_LINKED_RECORDS: "This crop has existing expenses, incomes, intercrops, or partner links; mark it Closed instead of deleting",
 } as const;
 
 export const USER_FARM_META_ERROR_MESSAGES = {

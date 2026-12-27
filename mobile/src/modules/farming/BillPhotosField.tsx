@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 import { resolveServerFileUrl } from "@/configs/env";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "@/constants";
 import { uploadService } from "@/services";
+import { showErrorToast } from "@/store";
 import { extractApiErrorMessage } from "@/utils";
 import { PhotoZoomModal } from "./PhotoZoomModal";
 
@@ -28,20 +29,20 @@ export const BillPhotosField = ({ label, urls, onChange, maxPhotos = 5, onBefore
     const handlePickPhoto = async (sourceType: "camera" | "gallery") => {
         const remainingSlots = maxPhotos - urls.length;
         if (remainingSlots <= 0) {
-            Alert.alert(t("common.error"), t("expenses.maxPhotosReached"));
+            showErrorToast(t("expenses.maxPhotosReached"));
             return;
         }
         try {
             if (sourceType === "camera") {
                 const perm = await ImagePicker.requestCameraPermissionsAsync();
                 if (!perm.granted) {
-                    Alert.alert(t("expenses.permissionDeniedTitle"), t("expenses.cameraPermissionDenied"));
+                    showErrorToast(t("expenses.cameraPermissionDenied"), t("expenses.permissionDeniedTitle"));
                     return;
                 }
             } else {
                 const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
                 if (!perm.granted) {
-                    Alert.alert(t("expenses.permissionDeniedTitle"), t("expenses.galleryPermissionDenied"));
+                    showErrorToast(t("expenses.galleryPermissionDenied"), t("expenses.permissionDeniedTitle"));
                     return;
                 }
             }
@@ -77,14 +78,21 @@ export const BillPhotosField = ({ label, urls, onChange, maxPhotos = 5, onBefore
             const nextUrls = [...urls, ...uploadedUrls].slice(0, maxPhotos);
             onChange(nextUrls);
         } catch (error) {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         } finally {
             setIsUploadingLocal(false);
         }
     };
 
     const removePhotoAt = (indexToRemove: number) => {
-        onChange(urls.filter((_, idx) => idx !== indexToRemove));
+        Alert.alert(t("expenses.removePhoto"), t("expenses.removePhotoConfirm"), [
+            { text: t("common.no"), style: "cancel" },
+            {
+                text: t("common.yes"),
+                style: "destructive",
+                onPress: () => onChange(urls.filter((_, idx) => idx !== indexToRemove)),
+            },
+        ]);
     };
 
     return (

@@ -7,8 +7,8 @@ import { ArrowLeft, Check } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper } from "@/components/ui";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
 import {
     COLORS,
     CONTACT_TYPE,
@@ -29,7 +29,7 @@ import {
 } from "@/constants";
 import { BillPhotosField } from "@/modules/farming/BillPhotosField";
 import { contactService, cropService, farmService, incomeService, uploadService, userFarmMetaService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, useAppStore } from "@/store";
 import type { ICreateIncomePayload, IUpdateIncomePayload } from "@/types";
 import { extractApiErrorMessage, extractFirstFormError, formatRupees, getActiveContactsList, getOpenFarmsForYear, getTodayIsoDate, resolveCropAllocationPayload, sanitizeDecimalInput } from "@/utils";
 import { incomeFormSchema, type TIncomeFormValues, toRupeePaise } from "@/validations";
@@ -458,7 +458,12 @@ export default function IncomeFormScreen() {
     };
 
     const toggleCropSelection = (cropId: string) => {
+        const exists = selectedCropIds.includes(cropId);
         if (selectedScope === EXPENSE_ALLOCATION_SCOPE.SINGLE_CROP) {
+            if (exists) {
+                setValue("cropIds", [], { shouldValidate: true });
+                return;
+            }
             setValue("cropIds", [cropId], { shouldValidate: true });
             const pickedCrop = crops.find((c) => c.id === cropId);
             if (pickedCrop && !selectedFarmId) {
@@ -466,7 +471,6 @@ export default function IncomeFormScreen() {
             }
             return;
         }
-        const exists = selectedCropIds.includes(cropId);
         const updated = exists ? selectedCropIds.filter((id) => id !== cropId) : [...selectedCropIds, cropId];
         setValue("cropIds", updated, { shouldValidate: true });
     };
@@ -601,7 +605,7 @@ export default function IncomeFormScreen() {
         },
         onError: (error) => {
             const msg = error instanceof Error && !("response" in error) ? error.message : extractApiErrorMessage(error);
-            Alert.alert(t("common.error"), msg);
+            showErrorToast(msg);
         },
     });
 
@@ -638,7 +642,7 @@ export default function IncomeFormScreen() {
                             (values) => saveMutation.mutate(values),
                             (formErrors) => {
                                 const firstKey = extractFirstFormError(formErrors);
-                                Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.amountInvalid"));
+                                showErrorToast(firstKey ? t(firstKey) : t("validation.amountInvalid"));
                             },
                         )}
                         loading={saveMutation.isPending || isUploadingPendingPhoto}
@@ -652,6 +656,8 @@ export default function IncomeFormScreen() {
                 </Pressable>
                 <Text style={styles.title}>{isEditMode ? t("incomes.editTitle") : t("incomes.addIncome")}</Text>
             </View>
+
+            {!isEditMode ? <ViewingOldYearBanner /> : null}
 
             {(isEditMode && isLoadingIncome) || isLoadingFarms ? (
                 <View style={styles.center}>

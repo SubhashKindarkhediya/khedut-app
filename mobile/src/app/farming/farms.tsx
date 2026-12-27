@@ -3,12 +3,12 @@ import { router } from "expo-router";
 import { ArrowLeft, LandPlot, Plus, RotateCcw } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScreenWrapper } from "@/components/ui";
 import { COLORS, CROP_STATUS, FONT_SIZES, LAND_TYPE, RADIUS, ROUTES, SPACING, TOUCH_TARGET } from "@/constants";
 import { FarmCard } from "@/modules/farming/FarmCard";
 import { cropService, farmService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, useAppStore } from "@/store";
 import { extractApiErrorMessage, isFarmClosedInYear } from "@/utils";
 
 const LAND_FILTERS: Array<"ALL" | LAND_TYPE> = ["ALL", LAND_TYPE.OWN, LAND_TYPE.LEASED, LAND_TYPE.SHARECROP];
@@ -65,7 +65,7 @@ export default function FarmsListScreen() {
             await Promise.all([queryClient.invalidateQueries({ queryKey: ["farms"] }), queryClient.invalidateQueries({ queryKey: ["dashboard"] })]);
         },
         onError: (err) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(err));
+            showErrorToast(extractApiErrorMessage(err));
         },
     });
 

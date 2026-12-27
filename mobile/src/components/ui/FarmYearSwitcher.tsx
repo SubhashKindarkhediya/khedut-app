@@ -2,13 +2,14 @@ import { useMutation } from "@tanstack/react-query";
 import { Calendar, Check, ChevronDown, Plus, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
 import { farmYearService } from "../../services";
-import { useAppStore, useAuthStore } from "../../store";
+import { showErrorToast, useAppStore, useAuthStore } from "../../store";
 import { extractApiErrorMessage, getActivatableFarmYearOptions, getFarmYearStartYearFromDate, getFilterFarmYearSlots, type IFilterFarmYearSlot } from "../../utils";
 import { AppButton } from "./AppButton";
 import { AppSelect } from "./AppSelect";
+import { AppToastBanner } from "./AppToast";
 
 export const FarmYearSwitcher = () => {
     const { t } = useTranslation();
@@ -64,7 +65,7 @@ export const FarmYearSwitcher = () => {
         },
         onError: (error) => {
             setPendingFilterLabel(null);
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -89,7 +90,7 @@ export const FarmYearSwitcher = () => {
             setVisible(false);
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -207,6 +208,7 @@ export const FarmYearSwitcher = () => {
                         ) : null}
                     </Pressable>
                 </Pressable>
+                <AppToastBanner />
             </Modal>
         </>
     );

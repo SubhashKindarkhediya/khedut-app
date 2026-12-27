@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SPACING } from "../../constants";
@@ -10,9 +10,10 @@ interface IScreenWrapperProps {
     padded?: boolean;
     style?: ViewStyle;
     contentContainerStyle?: ViewStyle;
+    scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }
 
-export const ScreenWrapper = ({ children, footer, scrollable = false, padded = true, style, contentContainerStyle }: IScreenWrapperProps) => {
+export const ScreenWrapper = ({ children, footer, scrollable = false, padded = true, style, contentContainerStyle, scrollRef }: IScreenWrapperProps) => {
     const insets = useSafeAreaInsets();
     const paddingStyle = padded ? styles.padded : undefined;
 
@@ -21,6 +22,7 @@ export const ScreenWrapper = ({ children, footer, scrollable = false, padded = t
             <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
                 {scrollable ? (
                     <ScrollView
+                        ref={scrollRef}
                         style={styles.flex}
                         contentContainerStyle={[styles.scrollContent, paddingStyle, contentContainerStyle]}
                         keyboardShouldPersistTaps="handled"

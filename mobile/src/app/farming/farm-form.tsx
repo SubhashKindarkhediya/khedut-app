@@ -5,11 +5,11 @@ import { ArrowLeft, MapPin } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppCard, AppInput, AppSelect, FormStickyFooter, type ISelectOption, PhoneContactPicker, ScreenWrapper } from "@/components/ui";
 import { AREA_UNIT, COLORS, CONTACT_TYPE, DEFAULT_COUNTRY_CODE, FONT_SIZES, LAND_TYPE, META_MEMBER_TYPE, META_RECORD_TYPE, RADIUS, SPACING } from "@/constants";
 import { contactService, farmService, locationService, userFarmMetaService } from "@/services";
-import { useAppStore, useAuthStore } from "@/store";
+import { showErrorToast, useAppStore, useAuthStore } from "@/store";
 import type { IPincodeOffice } from "@/types";
 import { extractApiErrorMessage, extractFirstFormError, getActiveContactsList, sanitizeDecimalInput } from "@/utils";
 import { farmFormSchema, type TFarmFormValues } from "@/validations";
@@ -199,7 +199,7 @@ export default function FarmFormScreen() {
             router.back();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -245,7 +245,7 @@ export default function FarmFormScreen() {
                             (values) => saveMutation.mutate(values),
                             (formErrors) => {
                                 const firstKey = extractFirstFormError(formErrors);
-                                Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.farmNameRequired"));
+                                showErrorToast(firstKey ? t(firstKey) : t("validation.farmNameRequired"));
                             },
                         )}
                         loading={saveMutation.isPending}

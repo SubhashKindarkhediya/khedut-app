@@ -4,12 +4,14 @@ import { X } from "lucide-react-native";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AppButton, AppDatePicker, AppInput, AppSelect, type ISelectOption } from "@/components/ui";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppButton, AppDatePicker, AppInput, AppSelect, AppToastBanner, type ISelectOption } from "@/components/ui";
 import { COLORS, FONT_SIZES, PAYMENT_MODE, RADIUS, SPACING } from "@/constants";
 import { settlementService } from "@/services";
+import { showErrorToast } from "@/store";
 import type { IPartnerSettlement } from "@/types";
-import { extractApiErrorMessage, extractFirstFormError, getTodayIsoDate, sanitizeDecimalInput } from "@/utils";
+import { extractApiErrorMessage, extractFirstFormError, getTodayIsoDate, sanitizeDecimalInput, useKeyboardVisible } from "@/utils";
 import { settlementFormSchema, type TSettlementFormValues } from "@/validations";
 
 interface ISettlementModalProps {
@@ -40,6 +42,8 @@ export const SettlementModal = ({
     editingSettlement,
 }: ISettlementModalProps) => {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
+    const isKeyboardOpen = useKeyboardVisible(visible);
     const queryClient = useQueryClient();
     const isEditMode = Boolean(editingSettlement);
 
@@ -126,16 +130,16 @@ export const SettlementModal = ({
             onClose();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <View style={styles.backdrop}>
+            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
                 <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-                <View style={styles.sheet}>
-                    <View style={styles.dragHandle} />
+                <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
+                    {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
                     <View style={styles.header}>
                         <Text style={styles.title} numberOfLines={1}>
                             {isEditMode ? t("settlements.modalTitleEdit") : t("settlements.modalTitleAdd")}
@@ -242,7 +246,7 @@ export const SettlementModal = ({
                                 (values) => saveMutation.mutate(values),
                                 (formErrors) => {
                                     const firstKey = extractFirstFormError(formErrors);
-                                    Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.amountInvalid"));
+                                    showErrorToast(firstKey ? t(firstKey) : t("validation.amountInvalid"));
                                 },
                             )}
                             loading={saveMutation.isPending}
@@ -250,7 +254,8 @@ export const SettlementModal = ({
                         />
                     </ScrollView>
                 </View>
-            </View>
+                <AppToastBanner />
+            </KeyboardAvoidingView>
         </Modal>
     );
 };
@@ -266,6 +271,12 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: RADIUS.xl,
         borderTopRightRadius: RADIUS.xl,
         maxHeight: "90%",
+    },
+    sheetFullScreen: {
+        flex: 1,
+        maxHeight: "100%",
+        borderTopLeftRadius: 0,
+        borderTopRightRadius: 0,
     },
     dragHandle: {
         width: 40,

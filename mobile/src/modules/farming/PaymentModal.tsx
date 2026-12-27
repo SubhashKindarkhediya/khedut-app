@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AppButton, AppDatePicker, AppInput, AppSelect } from "@/components/ui";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppButton, AppDatePicker, AppInput, AppSelect, AppToastBanner } from "@/components/ui";
 import { COLORS, FONT_SIZES, META_MEMBER_TYPE, PAYMENT_DIRECTION, PAYMENT_MODE, type PAYMENT_TARGET_TYPE, RADIUS, SPACING } from "@/constants";
 import { contactService, paymentService, userFarmMetaService } from "@/services";
+import { showErrorToast } from "@/store";
 import type { IPayment } from "@/types";
-import { extractApiErrorMessage, formatRupees, getTodayIsoDate, sanitizeDecimalInput } from "@/utils";
+import { extractApiErrorMessage, formatRupees, getTodayIsoDate, sanitizeDecimalInput, useKeyboardVisible } from "@/utils";
 import { toRupeePaise } from "@/validations";
 
 interface IPaymentModalProps {
@@ -28,6 +30,8 @@ const PAYMENT_MODES_LIST = [PAYMENT_MODE.CASH, PAYMENT_MODE.UPI, PAYMENT_MODE.BA
 
 export const PaymentModal = ({ visible, onClose, targetType, targetId, title, maxAmount, farmYearId, farmId, editingPayment, direction = PAYMENT_DIRECTION.OUT, onSuccess }: IPaymentModalProps) => {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
+    const isKeyboardOpen = useKeyboardVisible(visible);
     const queryClient = useQueryClient();
 
     const [amount, setAmount] = useState("");
@@ -142,7 +146,7 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
         },
         onError: (error) => {
             const message = error instanceof Error && !("response" in error) ? error.message : extractApiErrorMessage(error);
-            Alert.alert(t("common.error"), message);
+            showErrorToast(message);
         },
     });
 
@@ -150,10 +154,10 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
 
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <View style={styles.backdrop}>
+            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
                 <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-                <View style={styles.sheet}>
-                    <View style={styles.dragHandle} />
+                <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
+                    {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
                     <View style={styles.header}>
                         <View style={styles.headerTextCol}>
                             <Text style={styles.title} numberOfLines={1}>
@@ -208,7 +212,8 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
                         <AppButton title={t("common.save")} onPress={() => saveMutation.mutate()} loading={saveMutation.isPending} style={styles.saveBtn} />
                     </ScrollView>
                 </View>
-            </View>
+                <AppToastBanner />
+            </KeyboardAvoidingView>
         </Modal>
     );
 };
@@ -225,6 +230,12 @@ const styles = StyleSheet.create({
         borderTopRightRadius: RADIUS.xl,
         maxHeight: "88%",
         paddingTop: SPACING.sm,
+    },
+    sheetFullScreen: {
+        flex: 1,
+        maxHeight: "100%",
+        borderTopLeftRadius: 0,
+        borderTopRightRadius: 0,
     },
     dragHandle: {
         width: 40,

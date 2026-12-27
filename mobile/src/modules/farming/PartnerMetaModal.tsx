@@ -4,8 +4,9 @@ import { Check, X } from "lucide-react-native";
 import { useEffect, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AppButton, AppInput, AppSelect, type ISelectOption, PhoneContactPicker } from "@/components/ui";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppButton, AppInput, AppSelect, AppToastBanner, type ISelectOption, PhoneContactPicker } from "@/components/ui";
 import {
     type AREA_UNIT,
     BHAG_SHARE_PRESETS,
@@ -22,8 +23,9 @@ import {
     SPACING,
 } from "@/constants";
 import { userFarmMetaService } from "@/services";
+import { showErrorToast } from "@/store";
 import type { IContact, ICrop, IUserFarmMeta } from "@/types";
-import { extractApiErrorMessage, extractFirstFormError, getActiveContactsList, sanitizeDecimalInput } from "@/utils";
+import { extractApiErrorMessage, extractFirstFormError, getActiveContactsList, sanitizeDecimalInput, useKeyboardVisible } from "@/utils";
 import { partnerMetaFormSchema, type TPartnerMetaFormValues } from "@/validations";
 
 interface IPartnerMetaModalProps {
@@ -106,6 +108,8 @@ export const PartnerMetaModal = ({
     editingMeta = null,
 }: IPartnerMetaModalProps) => {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
+    const isKeyboardOpen = useKeyboardVisible(visible);
     const queryClient = useQueryClient();
     const isEditMode = Boolean(editingMeta);
 
@@ -343,7 +347,7 @@ export const PartnerMetaModal = ({
             onClose();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -431,7 +435,7 @@ export const PartnerMetaModal = ({
             if (values.areaScope === "PARTIAL") {
                 const parsedArea = Number(values.allocatedAreaValue);
                 if (!parsedArea || parsedArea <= 0 || parsedArea > farmAreaValue) {
-                    Alert.alert(t("common.error"), t("partnerMeta.allocatedAreaExceeds", { total: farmAreaValue, unit: areaUnitLabel }));
+                    showErrorToast(t("partnerMeta.allocatedAreaExceeds", { total: farmAreaValue, unit: areaUnitLabel }));
                     return;
                 }
             }
@@ -441,7 +445,7 @@ export const PartnerMetaModal = ({
             if (!isLease && finalExpPct > 0) {
                 const hasAnyCategory = values.selectedExpenseCategories.length > 0 || values.labourShareMode !== "EXCLUDED" || values.shareLandRent;
                 if (!hasAnyCategory) {
-                    Alert.alert(t("common.error"), t("partnerMeta.selectExpenseCategoryAlert"));
+                    showErrorToast(t("partnerMeta.selectExpenseCategoryAlert"));
                     return;
                 }
             }
@@ -449,16 +453,16 @@ export const PartnerMetaModal = ({
         },
         (formErrors) => {
             const firstKey = extractFirstFormError(formErrors);
-            Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.required"));
+            showErrorToast(firstKey ? t(firstKey) : t("validation.required"));
         },
     );
 
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
+            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={[styles.backdrop, isKeyboardOpen && styles.backdropFullScreen]}>
                 <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-                <View style={styles.sheet}>
+                <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
                     <View style={styles.sheetHeader}>
                         <Text style={styles.sheetTitle}>{isEditMode ? t("partnerMeta.editBtn") : t("partnerMeta.addBtn")}</Text>
                         <Pressable onPress={onClose} hitSlop={8}>
@@ -466,7 +470,13 @@ export const PartnerMetaModal = ({
                         </Pressable>
                     </View>
 
-                    <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+                    <ScrollView
+                        style={[styles.scrollArea, isKeyboardOpen && styles.scrollAreaFull]}
+                        contentContainerStyle={styles.scrollContent}
+                        showsVerticalScrollIndicator={true}
+                        keyboardShouldPersistTaps="handled"
+                        nestedScrollEnabled
+                    >
                         <Controller
                             control={control}
                             name="memberType"
@@ -732,6 +742,7 @@ export const PartnerMetaModal = ({
                         <AppButton title={t("common.save")} onPress={handleFormSubmit} loading={saveMetaMutation.isPending} />
                     </View>
                 </View>
+                <AppToastBanner />
             </KeyboardAvoidingView>
         </Modal>
     );
@@ -744,12 +755,21 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         padding: SPACING.md,
     },
+    backdropFullScreen: {
+        padding: 0,
+        justifyContent: "flex-end",
+    },
     sheet: {
         backgroundColor: COLORS.surface,
         borderRadius: RADIUS.lg,
         maxHeight: "90%",
         width: "100%",
         overflow: "hidden",
+    },
+    sheetFullScreen: {
+        flex: 1,
+        maxHeight: "100%",
+        borderRadius: 0,
     },
     sheetHeader: {
         flexDirection: "row",
@@ -767,6 +787,9 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flexShrink: 1,
+    },
+    scrollAreaFull: {
+        flex: 1,
     },
     scrollContent: {
         padding: SPACING.lg,

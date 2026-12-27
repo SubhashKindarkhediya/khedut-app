@@ -3,8 +3,12 @@ import { BookUser, Check, ChevronRight, Phone, Search, X } from "lucide-react-na
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, type StyleProp, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
+import { showErrorToast } from "../../store";
 import type { IContact } from "../../types";
+import { useKeyboardVisible } from "../../utils";
+import { VoiceMicButton } from "./VoiceMicButton";
 
 interface IPhoneBookEntry {
     key: string;
@@ -32,10 +36,12 @@ const normalizePhoneDigits = (raw?: string | null): string => {
 
 export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExistingContact, variant = "outline", style }: IPhoneContactPickerProps) => {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
     const [searchText, setSearchText] = useState("");
     const [entries, setEntries] = useState<IPhoneBookEntry[]>([]);
+    const isKeyboardOpen = useKeyboardVisible(visible);
 
     const existingByPhone = useMemo(() => {
         const map = new Map<string, IContact>();
@@ -65,7 +71,7 @@ export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExis
                         { text: t("phoneBook.openSettingsBtn"), onPress: () => void Linking.openSettings() },
                     ]);
                 } else {
-                    Alert.alert(t("phoneBook.permissionTitle"), t("phoneBook.permissionMessage"));
+                    showErrorToast(t("phoneBook.permissionMessage"), t("phoneBook.permissionTitle"));
                 }
                 return;
             }
@@ -111,7 +117,7 @@ export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExis
             setVisible(true);
         } catch (err) {
             const msg = err instanceof Error && err.message ? err.message : t("phoneBook.permissionMessage");
-            Alert.alert(t("common.error"), msg);
+            showErrorToast(msg);
         } finally {
             setLoading(false);
         }
@@ -168,8 +174,8 @@ export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExis
             <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
                 <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
                     <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
-                    <View style={styles.sheet}>
-                        <View style={styles.dragHandle} />
+                    <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
+                        {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
                         <View style={styles.header}>
                             <View style={styles.titleCol}>
                                 <Text style={styles.title} numberOfLines={1}>
@@ -196,6 +202,7 @@ export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExis
                                     <X size={16} color={COLORS.textMuted} />
                                 </Pressable>
                             ) : null}
+                            <VoiceMicButton value={searchText} onChangeText={setSearchText} />
                         </View>
 
                         <FlatList
@@ -286,6 +293,12 @@ const styles = StyleSheet.create({
         paddingTop: SPACING.sm,
         paddingBottom: SPACING.lg,
         maxHeight: "80%",
+    },
+    sheetFullScreen: {
+        flex: 1,
+        maxHeight: "100%",
+        borderTopLeftRadius: 0,
+        borderTopRightRadius: 0,
     },
     dragHandle: {
         width: 40,

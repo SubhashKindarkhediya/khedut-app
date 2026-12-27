@@ -67,10 +67,11 @@ export interface IAuthMeResponse {
 export interface IUpdateProfilePayload {
     name?: string;
     language?: APP_LANGUAGE;
-    pincode?: string;
-    state?: string;
-    district?: string;
-    taluka?: string;
-    village?: string;
+    pincode?: string | null;
+    state?: string | null;
+    district?: string | null;
+    taluka?: string | null;
+    village?: string | null;
+    profileImage?: string | null;
     isProfileComplete?: boolean;
 }

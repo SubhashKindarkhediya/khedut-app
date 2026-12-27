@@ -5,11 +5,11 @@ import { MapPin } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { AppButton, AppCard, AppInput, AppSelect, ScreenWrapper } from "@/components/ui";
 import { COLORS, FONT_SIZES, RADIUS, ROUTES, SPACING } from "@/constants";
 import { authService, farmYearService, locationService } from "@/services";
-import { useAppStore, useAuthStore } from "@/store";
+import { showErrorToast, useAppStore, useAuthStore } from "@/store";
 import type { IPincodeOffice } from "@/types";
 import { extractApiErrorMessage, getFarmYearOptions, getSuggestedFarmYear } from "@/utils";
 import { profileSetupSchema, type TProfileSetupFormValues } from "@/validations";
@@ -131,7 +131,7 @@ export default function ProfileSetupScreen() {
             router.replace(ROUTES.TABS_HOME);
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 

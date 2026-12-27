@@ -2,7 +2,10 @@ import { ChevronDown, ChevronRight, Search, UserPlus, X } from "lucide-react-nat
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
+import { useKeyboardVisible } from "../../utils";
+import { VoiceMicButton } from "./VoiceMicButton";
 
 export interface ISelectOption {
     label: string;
@@ -28,8 +31,10 @@ interface IAppSelectProps {
 
 export const AppSelect = ({ label, value, options, onChange, placeholder, modalTitle, searchable, searchPlaceholder, error, containerStyle }: IAppSelectProps) => {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
     const [visible, setVisible] = useState(false);
     const [searchText, setSearchText] = useState("");
+    const isKeyboardOpen = useKeyboardVisible(visible);
 
     const selectedOption = options.find((opt) => opt.value === value);
     const showSearch = searchable ?? options.length > 6;
@@ -79,8 +84,8 @@ export const AppSelect = ({ label, value, options, onChange, placeholder, modalT
             <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
                 <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
                     <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
-                    <View style={styles.sheet}>
-                        <View style={styles.dragHandle} />
+                    <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
+                        {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
                         <View style={styles.sheetHeader}>
                             <Text style={styles.sheetTitle} numberOfLines={1}>
                                 {modalTitle || label}
@@ -105,6 +110,7 @@ export const AppSelect = ({ label, value, options, onChange, placeholder, modalT
                                         <X size={16} color={COLORS.textMuted} />
                                     </Pressable>
                                 ) : null}
+                                <VoiceMicButton value={searchText} onChangeText={setSearchText} />
                             </View>
                         ) : null}
 
@@ -251,6 +257,12 @@ const styles = StyleSheet.create({
         paddingTop: SPACING.sm,
         paddingBottom: SPACING.lg,
         maxHeight: "78%",
+    },
+    sheetFullScreen: {
+        flex: 1,
+        maxHeight: "100%",
+        borderTopLeftRadius: 0,
+        borderTopRightRadius: 0,
     },
     dragHandle: {
         width: 40,

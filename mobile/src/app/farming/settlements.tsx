@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronRight, Handshake, LandPlot, Pencil, Phone, Plus, RefreshCw, Trash2, Users, Wallet, X } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, type ISelectOption, ScreenWrapper } from "@/components/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, type ISelectOption, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
 import {
     COLORS,
     EXPENSE_REF_TYPE,
@@ -25,7 +26,7 @@ import {
 import { PaymentModal } from "@/modules/farming/PaymentModal";
 import { SettlementModal } from "@/modules/farming/SettlementModal";
 import { contactService, cropService, expenseService, farmService, settlementService, userFarmMetaService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, showSuccessToast, useAppStore } from "@/store";
 import type { IExpense, IPartnerSettlement } from "@/types";
 import { extractApiErrorMessage, formatDisplayDate, formatRupees, getOpenFarmsForYear } from "@/utils";
 
@@ -52,6 +53,7 @@ const PAYMENT_STATUS_COLORS: Record<PAYMENT_STATUS, { bg: string; text: string }
 
 export default function SettlementsScreen() {
     const { t } = useTranslation();
+    const insets = useSafeAreaInsets();
     const queryClient = useQueryClient();
     const activeFarmYear = useAppStore((state) => state.activeFarmYear);
     const { defaultFarmId, defaultTab } = useLocalSearchParams<{ defaultFarmId?: string; defaultTab?: TSettlementsTab }>();
@@ -62,6 +64,8 @@ export default function SettlementsScreen() {
     const [farmModalOpen, setFarmModalOpen] = useState(false);
     const [settlementModal, setSettlementModal] = useState<ISettlementModalState | null>(null);
     const [activeLeasePayment, setActiveLeasePayment] = useState<IExpense | null>(null);
+
+    const autoResolvedFarmKeyRef = useRef<string | null>(defaultTab === "PARTNERS" || defaultTab === "LEASE" ? "__EXPLICIT__" : null);
 
     const {
         data: allFarms = [],
@@ -81,8 +85,11 @@ export default function SettlementsScreen() {
         if (farms.length === 0) {
             return;
         }
-        if (!selectedFarmId || !farms.some((f) => f.id === selectedFarmId)) {
-            setSelectedFarmId(farms[0].id);
+        const matchedSelected = selectedFarmId ? farms.find((f) => f.id === selectedFarmId) : undefined;
+        const resolvedFarm = matchedSelected || farms[0];
+
+        if (!matchedSelected) {
+            setSelectedFarmId(resolvedFarm.id);
             setSelectedCropId("ALL");
         }
     }, [farms, selectedFarmId]);
@@ -160,8 +167,36 @@ export default function SettlementsScreen() {
                 ...(activeFarmYear?.id ? { farmYearId: activeFarmYear.id } : {}),
                 status: META_APPROVAL_STATUS.ACCEPTED,
             }),
-        enabled: Boolean(selectedFarmId && activeTab === "LEASE"),
+        enabled: Boolean(selectedFarmId),
     });
+
+    useEffect(() => {
+        if (!selectedFarm || autoResolvedFarmKeyRef.current === "__EXPLICIT__") {
+            return;
+        }
+        const farmYearKey = `${selectedFarm.id}:${activeFarmYear?.id ?? ""}`;
+        if (autoResolvedFarmKeyRef.current === farmYearKey) {
+            return;
+        }
+
+        if (selectedFarm.landType === LAND_TYPE.LEASED) {
+            autoResolvedFarmKeyRef.current = farmYearKey;
+            setActiveTab("LEASE");
+            return;
+        }
+
+        if (isLoadingMetas) {
+            return;
+        }
+
+        const hasLeaseMeta = farmMetas.some((m) => m.metaType === META_RECORD_TYPE.LEASE || m.memberType === META_MEMBER_TYPE.TENANT);
+        const hasSharePartner = farmMetas.some(
+            (m) => m.metaType === META_RECORD_TYPE.MEMBERSHIP && m.memberType !== META_MEMBER_TYPE.OWNER && !m.isSelfMeta && (Number(m.expenseSharePct) > 0 || Number(m.incomeSharePct) > 0),
+        );
+
+        autoResolvedFarmKeyRef.current = farmYearKey;
+        setActiveTab(hasLeaseMeta && !hasSharePartner ? "LEASE" : "PARTNERS");
+    }, [selectedFarm, activeFarmYear?.id, isLoadingMetas, farmMetas]);
 
     const {
         data: farmExpenses = [],
@@ -200,7 +235,7 @@ export default function SettlementsScreen() {
             queryClient.invalidateQueries({ queryKey: ["dashboard"] });
         },
         onError: (err) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(err));
+            showErrorToast(extractApiErrorMessage(err));
         },
     });
 
@@ -215,10 +250,10 @@ export default function SettlementsScreen() {
             queryClient.invalidateQueries({ queryKey: ["pendingDues"] });
             queryClient.invalidateQueries({ queryKey: ["dashboard"] });
             queryClient.invalidateQueries({ queryKey: ["settlementCalculate"] });
-            Alert.alert(t("common.success"), t("settlements.syncLeaseSuccess"));
+            showSuccessToast(t("settlements.syncLeaseSuccess"));
         },
         onError: (err) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(err));
+            showErrorToast(extractApiErrorMessage(err));
         },
     });
 
@@ -234,8 +269,13 @@ export default function SettlementsScreen() {
     };
 
     const handleSelectFarm = (farmId: string) => {
+        autoResolvedFarmKeyRef.current = null;
         setSelectedFarmId(farmId);
         setSelectedCropId("ALL");
+        const targetFarm = farms.find((f) => f.id === farmId);
+        if (targetFarm) {
+            setActiveTab(targetFarm.landType === LAND_TYPE.LEASED ? "LEASE" : "PARTNERS");
+        }
         setFarmModalOpen(false);
     };
 
@@ -299,6 +339,7 @@ export default function SettlementsScreen() {
                     showsVerticalScrollIndicator={false}
                     refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}
                 >
+                    <ViewingOldYearBanner />
                     {/* Farm Selector */}
                     <FadeInSlide delay={30}>
                         <Pressable onPress={() => setFarmModalOpen(true)} style={styles.farmPickerBar}>
@@ -670,7 +711,13 @@ export default function SettlementsScreen() {
                                                             </View>
 
                                                             {Number(matchedExpense.pendingAmount) > 0 ? (
-                                                                <Pressable onPress={() => setActiveLeasePayment(matchedExpense)} style={styles.payLeaseBtn}>
+                                                                <Pressable
+                                                                    onPress={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setActiveLeasePayment(matchedExpense);
+                                                                    }}
+                                                                    style={styles.payLeaseBtn}
+                                                                >
                                                                     <Wallet size={15} color={COLORS.textOnPrimary} />
                                                                     <Text style={styles.payLeaseBtnText}>{t("expenses.payNowBtn")}</Text>
                                                                 </Pressable>
@@ -694,7 +741,8 @@ export default function SettlementsScreen() {
             <Modal visible={farmModalOpen} transparent animationType="slide" onRequestClose={() => setFarmModalOpen(false)}>
                 <View style={styles.modalBackdrop}>
                     <Pressable style={styles.modalOverlayDismiss} onPress={() => setFarmModalOpen(false)} />
-                    <View style={styles.modalSheet}>
+                    <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}>
+                        <View style={styles.dragHandle} />
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>{t("khetiHub.selectFarm")}</Text>
                             <Pressable onPress={() => setFarmModalOpen(false)} hitSlop={10}>
@@ -1374,9 +1422,17 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: RADIUS.xl,
         borderTopRightRadius: RADIUS.xl,
         paddingHorizontal: SPACING.lg,
-        paddingTop: SPACING.lg,
+        paddingTop: SPACING.sm,
         paddingBottom: SPACING.xxl,
         maxHeight: "65%",
+    },
+    dragHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: COLORS.border,
+        alignSelf: "center",
+        marginBottom: SPACING.md,
     },
     modalHeader: {
         flexDirection: "row",

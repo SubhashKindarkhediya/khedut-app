@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { ArrowLeft, Plus, Search, Users } from "lucide-react-native";
+import { ArrowLeft, Plus, Search, Users, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { AppButton, AppCard, FadeInSlide, ScreenWrapper } from "@/components/ui";
+import { AppButton, AppCard, FadeInSlide, ScreenWrapper, VoiceMicButton } from "@/components/ui";
 import { COLORS, COMMON_STATUS, CONTACT_TYPE, FONT_SIZES, RADIUS, ROUTES, SPACING, TOUCH_TARGET } from "@/constants";
 import { ContactCard } from "@/modules/farming/ContactCard";
 import { contactService } from "@/services";
@@ -58,6 +58,14 @@ export default function ContactsScreen() {
         });
     }, [contacts, searchText, selectedType, showArchived]);
 
+    const hasActiveFilters = showArchived || selectedType !== "ALL" || searchText.trim().length > 0;
+
+    const clearAllFilters = () => {
+        setShowArchived(false);
+        setSelectedType("ALL");
+        setSearchText("");
+    };
+
     const openCreateContact = () => {
         router.push({
             pathname: ROUTES.FARMING_CONTACT_FORM,
@@ -71,17 +79,21 @@ export default function ContactsScreen() {
                 <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
                     <ArrowLeft size={22} color={COLORS.textPrimary} />
                 </Pressable>
-                <Text style={styles.title}>{t("contacts.title")}</Text>
-                <Pressable onPress={openCreateContact} style={styles.addIconBtn}>
-                    <Plus size={18} color={COLORS.textOnPrimary} />
-                    <Text style={styles.addBtnText}>{t("contacts.addBtn")}</Text>
-                </Pressable>
+                <Text style={styles.title} numberOfLines={1}>
+                    {t("contacts.title")}
+                </Text>
             </View>
 
             <View style={styles.searchWrap}>
                 <View style={styles.searchBar}>
-                    <Search size={18} color={COLORS.textMuted} />
+                    <Search size={17} color={COLORS.textMuted} />
                     <TextInput value={searchText} onChangeText={setSearchText} placeholder={t("contacts.searchPlaceholder")} placeholderTextColor={COLORS.textMuted} style={styles.searchInput} />
+                    {searchText ? (
+                        <Pressable onPress={() => setSearchText("")} hitSlop={8}>
+                            <X size={16} color={COLORS.textMuted} />
+                        </Pressable>
+                    ) : null}
+                    <VoiceMicButton value={searchText} onChangeText={setSearchText} />
                 </View>
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
@@ -102,10 +114,28 @@ export default function ContactsScreen() {
                     })}
                     {archivedCount > 0 ? (
                         <Pressable onPress={() => setShowArchived((prev) => !prev)} style={[styles.filterChip, showArchived && styles.filterChipArchivedActive]}>
-                            <Text style={[styles.filterChipText, showArchived && styles.filterChipTextActive]}>{t("contacts.archivedFilter", { count: archivedCount })}</Text>
+                            <Text style={[styles.filterChipText, showArchived && styles.filterChipArchivedText]}>{t("contacts.archivedFilter", { count: archivedCount })}</Text>
                         </Pressable>
                     ) : null}
                 </ScrollView>
+            </View>
+
+            <View style={styles.subHeaderRow}>
+                <View style={styles.countGroup}>
+                    <View style={styles.countPill}>
+                        <Text style={styles.countLabel}>{t("khetiHub.masterContactsSub", { count: filteredContacts.length })}</Text>
+                    </View>
+                    {hasActiveFilters ? (
+                        <Pressable onPress={clearAllFilters} style={styles.clearFilterPill} hitSlop={6}>
+                            <X size={12} color={COLORS.primary} />
+                            <Text style={styles.clearFilterText}>{t("actions.clear")}</Text>
+                        </Pressable>
+                    ) : null}
+                </View>
+                <Pressable onPress={openCreateContact} style={styles.addBtn}>
+                    <Plus size={16} color={COLORS.textOnPrimary} />
+                    <Text style={styles.addBtnText}>{t("contacts.addBtn")}</Text>
+                </Pressable>
             </View>
 
             {isLoading ? (
@@ -141,7 +171,11 @@ export default function ContactsScreen() {
                             </View>
                             <Text style={styles.emptyTitle}>{t("contacts.emptyTitle")}</Text>
                             <Text style={styles.emptySubtitle}>{t("contacts.emptySubtitle")}</Text>
-                            <AppButton title={t("contacts.addBtn")} onPress={openCreateContact} style={styles.emptyBtn} />
+                            {hasActiveFilters ? (
+                                <AppButton title={t("actions.clear")} variant="outline" onPress={clearAllFilters} style={styles.emptyBtn} />
+                            ) : (
+                                <AppButton title={t("contacts.addBtn")} onPress={openCreateContact} style={styles.emptyBtn} />
+                            )}
                         </AppCard>
                     }
                 />
@@ -154,12 +188,20 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: SPACING.lg,
-        paddingVertical: SPACING.md,
+        paddingHorizontal: SPACING.md,
+        paddingTop: SPACING.sm,
+        paddingBottom: SPACING.xs,
         gap: SPACING.sm,
     },
     backBtn: {
-        padding: SPACING.xs,
+        width: TOUCH_TARGET.smallHeight,
+        height: TOUCH_TARGET.smallHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     title: {
         flex: 1,
@@ -167,26 +209,13 @@ const styles = StyleSheet.create({
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
-    addIconBtn: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        backgroundColor: COLORS.primary,
-        borderRadius: RADIUS.pill,
-        paddingHorizontal: SPACING.md,
-        paddingVertical: SPACING.sm,
-    },
-    addBtnText: {
-        fontSize: FONT_SIZES.xs + 1,
-        fontWeight: "700",
-        color: COLORS.textOnPrimary,
-    },
     searchWrap: {
-        paddingHorizontal: SPACING.lg,
-        marginBottom: SPACING.sm,
+        paddingHorizontal: SPACING.md,
+        gap: SPACING.xs + 2,
+        marginTop: SPACING.xs,
     },
     searchBar: {
-        minHeight: TOUCH_TARGET.smallHeight + 2,
+        height: 40,
         flexDirection: "row",
         alignItems: "center",
         gap: SPACING.sm,
@@ -194,8 +223,7 @@ const styles = StyleSheet.create({
         borderRadius: RADIUS.md,
         borderWidth: 1,
         borderColor: COLORS.border,
-        paddingHorizontal: SPACING.md,
-        marginBottom: SPACING.sm,
+        paddingHorizontal: SPACING.sm + 2,
     },
     searchInput: {
         flex: 1,
@@ -212,14 +240,14 @@ const styles = StyleSheet.create({
         borderColor: COLORS.border,
         borderRadius: RADIUS.pill,
         paddingHorizontal: SPACING.md,
-        paddingVertical: SPACING.xs + 2,
+        paddingVertical: 6,
     },
     filterChipActive: {
-        backgroundColor: COLORS.primary,
+        backgroundColor: COLORS.primaryTint,
         borderColor: COLORS.primary,
     },
     filterChipArchivedActive: {
-        backgroundColor: COLORS.warning,
+        backgroundColor: COLORS.warningTint,
         borderColor: COLORS.warning,
     },
     filterChipText: {
@@ -228,6 +256,62 @@ const styles = StyleSheet.create({
         color: COLORS.textSecondary,
     },
     filterChipTextActive: {
+        color: COLORS.primary,
+        fontWeight: "700",
+    },
+    filterChipArchivedText: {
+        color: COLORS.warning,
+        fontWeight: "700",
+    },
+    subHeaderRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.xs + 3,
+    },
+    countGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACING.xs + 2,
+    },
+    countPill: {
+        backgroundColor: COLORS.surfaceMuted,
+        paddingHorizontal: SPACING.sm + 2,
+        paddingVertical: 5,
+        borderRadius: RADIUS.pill,
+    },
+    countLabel: {
+        fontSize: FONT_SIZES.xs + 1,
+        fontWeight: "700",
+        color: COLORS.textSecondary,
+    },
+    clearFilterPill: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
+        backgroundColor: COLORS.primaryTint,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: 4,
+        borderRadius: RADIUS.pill,
+    },
+    clearFilterText: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: "700",
+        color: COLORS.primary,
+    },
+    addBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        backgroundColor: COLORS.primary,
+        borderRadius: RADIUS.pill,
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm,
+    },
+    addBtnText: {
+        fontSize: FONT_SIZES.sm,
+        fontWeight: "700",
         color: COLORS.textOnPrimary,
     },
     center: {
@@ -236,7 +320,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     listContent: {
-        paddingHorizontal: SPACING.lg,
+        paddingHorizontal: SPACING.md,
         paddingTop: SPACING.xs,
         paddingBottom: SPACING.xxl,
         flexGrow: 1,
@@ -247,9 +331,9 @@ const styles = StyleSheet.create({
         marginTop: SPACING.md,
     },
     emptyIcon: {
-        width: 60,
-        height: 60,
-        borderRadius: RADIUS.xl,
+        width: 56,
+        height: 56,
+        borderRadius: RADIUS.pill,
         backgroundColor: COLORS.primaryTint,
         alignItems: "center",
         justifyContent: "center",

@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft, ChevronLeft, ChevronRight, Edit3, LandPlot, Plus, Store, Trash2, Wallet, X } from "lucide-react-native";
+import { ArrowLeft, Edit3, LandPlot, Plus, Store, Trash2, Wallet } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, AppCard, ScreenWrapper } from "@/components/ui";
 import { resolveServerFileUrl } from "@/configs/env";
 import { COLORS, EXPENSE_REF_TYPE, FONT_SIZES, PAYMENT_STATUS, PAYMENT_TARGET_TYPE, RADIUS, ROUTES, SPACING, TOUCH_TARGET } from "@/constants";
 import { PaymentModal } from "@/modules/farming/PaymentModal";
+import { PhotoZoomModal } from "@/modules/farming/PhotoZoomModal";
 import { expenseService, paymentService } from "@/services";
+import { showErrorToast } from "@/store";
 import type { IPayment } from "@/types";
 import { extractApiErrorMessage, formatDisplayDate, formatRupees } from "@/utils";
 
@@ -38,7 +40,7 @@ export default function ExpenseDetailScreen() {
             router.back();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -53,7 +55,7 @@ export default function ExpenseDetailScreen() {
             void refetch();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -154,10 +156,12 @@ export default function ExpenseDetailScreen() {
                                 <Text style={styles.amountLabel}>{t("expenses.totalLabel")}</Text>
                                 <Text style={styles.amountValue}>{formatRupees(expense.totalAmount)}</Text>
                             </View>
+                            <View style={styles.amountDivider} />
                             <View style={styles.amountCol}>
                                 <Text style={styles.amountLabel}>{t("expenses.paidLabel")}</Text>
                                 <Text style={[styles.amountValue, { color: COLORS.success }]}>{formatRupees(expense.paidAmount)}</Text>
                             </View>
+                            <View style={styles.amountDivider} />
                             <View style={styles.amountCol}>
                                 <Text style={styles.amountLabel}>{t("expenses.pendingLabel")}</Text>
                                 <Text style={[styles.amountValue, { color: pendingAmount > 0 ? COLORS.danger : COLORS.textSecondary }]}>{formatRupees(pendingAmount)}</Text>
@@ -306,31 +310,7 @@ export default function ExpenseDetailScreen() {
                 />
             ) : null}
 
-            {billPhotos.length > 0 && zoomIndex !== null ? (
-                <Modal visible transparent animationType="fade" onRequestClose={() => setZoomIndex(null)}>
-                    <View style={styles.zoomBackdrop}>
-                        <Pressable onPress={() => setZoomIndex(null)} style={styles.zoomCloseBtn} hitSlop={10}>
-                            <X size={24} color={COLORS.textOnPrimary} />
-                        </Pressable>
-
-                        <Image source={{ uri: resolveServerFileUrl(billPhotos[zoomIndex]) || undefined }} style={styles.zoomImage} resizeMode="contain" />
-
-                        {billPhotos.length > 1 ? (
-                            <View style={styles.zoomNavRow}>
-                                <Pressable onPress={() => setZoomIndex((idx) => (idx !== null && idx > 0 ? idx - 1 : billPhotos.length - 1))} style={styles.zoomNavBtn} hitSlop={10}>
-                                    <ChevronLeft size={22} color={COLORS.textOnPrimary} />
-                                </Pressable>
-                                <Text style={styles.zoomCounterText}>
-                                    {zoomIndex + 1} / {billPhotos.length}
-                                </Text>
-                                <Pressable onPress={() => setZoomIndex((idx) => (idx !== null ? (idx + 1) % billPhotos.length : 0))} style={styles.zoomNavBtn} hitSlop={10}>
-                                    <ChevronRight size={22} color={COLORS.textOnPrimary} />
-                                </Pressable>
-                            </View>
-                        ) : null}
-                    </View>
-                </Modal>
-            ) : null}
+            <PhotoZoomModal photos={billPhotos} activeIndex={zoomIndex} onChangeIndex={setZoomIndex} />
         </ScreenWrapper>
     );
 }
@@ -342,8 +322,9 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
+        paddingTop: SPACING.sm,
         gap: SPACING.sm,
-        marginBottom: SPACING.md,
+        marginBottom: SPACING.sm + 2,
     },
     backBtn: {
         width: TOUCH_TARGET.smallHeight,
@@ -366,8 +347,8 @@ const styles = StyleSheet.create({
         gap: SPACING.xs,
     },
     iconActionBtn: {
-        width: TOUCH_TARGET.smallHeight,
-        height: TOUCH_TARGET.smallHeight,
+        width: 38,
+        height: 38,
         borderRadius: RADIUS.pill,
         backgroundColor: COLORS.primaryTint,
         alignItems: "center",
@@ -378,7 +359,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     card: {
-        marginBottom: SPACING.md,
+        marginBottom: SPACING.sm + 2,
     },
     topMetaRow: {
         flexDirection: "row",
@@ -425,8 +406,15 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         backgroundColor: COLORS.background,
         borderRadius: RADIUS.md,
-        padding: SPACING.sm + 2,
+        borderWidth: 1,
+        borderColor: COLORS.surfaceMuted,
+        paddingVertical: SPACING.sm + 2,
+        paddingHorizontal: SPACING.xs,
         marginTop: SPACING.md,
+    },
+    amountDivider: {
+        width: 1,
+        backgroundColor: COLORS.border,
     },
     amountCol: {
         flex: 1,
@@ -494,48 +482,6 @@ const styles = StyleSheet.create({
         fontWeight: "600",
         color: COLORS.primary,
         marginTop: 6,
-    },
-    zoomBackdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.92)",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: SPACING.md,
-    },
-    zoomCloseBtn: {
-        position: "absolute",
-        top: 48,
-        right: 20,
-        zIndex: 10,
-        width: 40,
-        height: 40,
-        borderRadius: RADIUS.pill,
-        backgroundColor: "rgba(255,255,255,0.2)",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    zoomImage: {
-        width: "100%",
-        height: "75%",
-    },
-    zoomNavRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.lg,
-        marginTop: SPACING.md,
-    },
-    zoomNavBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: RADIUS.pill,
-        backgroundColor: "rgba(255,255,255,0.2)",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    zoomCounterText: {
-        fontSize: FONT_SIZES.md,
-        fontWeight: "700",
-        color: COLORS.textOnPrimary,
     },
     systemNoteBox: {
         backgroundColor: COLORS.infoBlueTint,

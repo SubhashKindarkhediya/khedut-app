@@ -1,27 +1,57 @@
 import { type ComponentRef, type Ref, useState } from "react";
 import { StyleSheet, Text, TextInput, type TextInputProps, View, type ViewStyle } from "react-native";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
+import { VoiceMicButton } from "./VoiceMicButton";
 
 interface IAppInputProps extends TextInputProps {
     label: string;
     error?: string;
     prefixText?: string;
+    enableVoice?: boolean;
     containerStyle?: ViewStyle;
     ref?: Ref<ComponentRef<typeof TextInput>>;
 }
 
-export const AppInput = ({ label, error, prefixText, containerStyle, style, onFocus, onBlur, ref, ...rest }: IAppInputProps) => {
+const NUMERIC_KEYBOARDS = new Set<TextInputProps["keyboardType"]>(["numeric", "decimal-pad", "number-pad", "phone-pad"]);
+
+export const AppInput = ({
+    label,
+    error,
+    prefixText,
+    enableVoice,
+    containerStyle,
+    style,
+    onFocus,
+    onBlur,
+    keyboardType,
+    value,
+    onChangeText,
+    multiline,
+    editable,
+    secureTextEntry,
+    ref,
+    ...rest
+}: IAppInputProps) => {
     const [isFocused, setIsFocused] = useState(false);
+
+    const isNumericInput = Boolean(keyboardType && NUMERIC_KEYBOARDS.has(keyboardType));
+    const shouldShowVoice = enableVoice ?? (!isNumericInput && !secureTextEntry && editable !== false && typeof onChangeText === "function");
 
     return (
         <View style={[styles.container, containerStyle]}>
             <Text style={styles.label}>{label}</Text>
-            <View style={[styles.inputWrapper, isFocused && styles.focused, Boolean(error) && styles.errorBorder]}>
+            <View style={[styles.inputWrapper, multiline && styles.multilineWrapper, isFocused && styles.focused, Boolean(error) && styles.errorBorder]}>
                 {prefixText ? <Text style={styles.prefix}>{prefixText}</Text> : null}
                 <TextInput
                     ref={ref}
-                    style={[styles.input, style]}
+                    style={[styles.input, multiline && styles.multilineInput, style]}
                     placeholderTextColor={COLORS.textMuted}
+                    keyboardType={keyboardType}
+                    value={value}
+                    onChangeText={onChangeText}
+                    multiline={multiline}
+                    editable={editable}
+                    secureTextEntry={secureTextEntry}
                     onFocus={(e) => {
                         setIsFocused(true);
                         onFocus?.(e);
@@ -32,6 +62,14 @@ export const AppInput = ({ label, error, prefixText, containerStyle, style, onFo
                     }}
                     {...rest}
                 />
+                {shouldShowVoice ? (
+                    <VoiceMicButton
+                        value={typeof value === "string" ? value : ""}
+                        onChangeText={onChangeText}
+                        onFocusInput={() => setIsFocused(true)}
+                        style={[styles.voiceBtn, multiline && styles.multilineVoiceBtn]}
+                    />
+                ) : null}
             </View>
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
         </View>
@@ -58,6 +96,10 @@ const styles = StyleSheet.create({
         borderRadius: RADIUS.md,
         paddingHorizontal: SPACING.md,
     },
+    multilineWrapper: {
+        alignItems: "flex-start",
+        paddingVertical: SPACING.xs,
+    },
     focused: {
         borderColor: COLORS.borderFocused,
     },
@@ -78,6 +120,16 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.md,
         color: COLORS.textPrimary,
         paddingVertical: SPACING.sm,
+    },
+    multilineInput: {
+        textAlignVertical: "top",
+        minHeight: 64,
+    },
+    voiceBtn: {
+        marginLeft: SPACING.xs,
+    },
+    multilineVoiceBtn: {
+        marginTop: SPACING.xs,
     },
     errorText: {
         fontSize: FONT_SIZES.xs,

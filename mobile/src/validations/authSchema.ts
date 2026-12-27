@@ -18,16 +18,21 @@ export const verifyOtpSchema = z.object({
 
 export type TVerifyOtpFormValues = z.infer<typeof verifyOtpSchema>;
 
-export const profileSetupSchema = z.object({
+export const profileEditSchema = z.object({
     name: z.string().trim().min(1, "validation.nameRequired"),
     pincode: z
         .string()
         .trim()
-        .refine((val) => val.length === 0 || /^\d{6}$/.test(val), "validation.pincodeInvalid"),
+        .refine((val) => val.length === 0 || /^\d{6}$/, "validation.pincodeInvalid"),
     village: z.string().trim(),
     taluka: z.string().trim(),
     district: z.string().trim(),
     state: z.string().trim(),
+});
+
+export type TProfileEditFormValues = z.infer<typeof profileEditSchema>;
+
+export const profileSetupSchema = profileEditSchema.extend({
     createFarmYear: z.boolean(),
     farmYearLabel: z.string().trim(),
 });

@@ -1,4 +1,4 @@
-import { ChevronRight, Droplets, Fuel, HardHat, LandPlot, Package, Receipt, Sprout, Store, Tractor, Truck, Wallet, Zap } from "lucide-react-native";
+import { ChevronRight, Droplets, Fuel, HardHat, Image as ImageIcon, LandPlot, Package, Receipt, Sprout, Store, Tractor, Truck, Wallet, Zap } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScalePressable } from "@/components/ui";
@@ -21,26 +21,26 @@ const STATUS_STYLE_MAP: Record<PAYMENT_STATUS, { bg: string; text: string }> = {
 const renderCategoryIcon = (category: EXPENSE_CATEGORY) => {
     switch (category) {
         case EXPENSE_CATEGORY.SEED:
-            return { bg: COLORS.primaryTint, icon: <Sprout size={20} color={COLORS.primary} /> };
+            return { bg: COLORS.primaryTint, icon: <Sprout size={18} color={COLORS.primary} /> };
         case EXPENSE_CATEGORY.FERTILIZER:
-            return { bg: COLORS.mintGreenTint, icon: <Package size={20} color={COLORS.mintGreen} /> };
+            return { bg: COLORS.mintGreenTint, icon: <Package size={18} color={COLORS.mintGreen} /> };
         case EXPENSE_CATEGORY.PESTICIDE:
-            return { bg: COLORS.infoBlueTint, icon: <Droplets size={20} color={COLORS.infoBlue} /> };
+            return { bg: COLORS.infoBlueTint, icon: <Droplets size={18} color={COLORS.infoBlue} /> };
         case EXPENSE_CATEGORY.DIESEL:
-            return { bg: COLORS.peachTint, icon: <Fuel size={20} color={COLORS.peach} /> };
+            return { bg: COLORS.peachTint, icon: <Fuel size={18} color={COLORS.peach} /> };
         case EXPENSE_CATEGORY.EQUIPMENT:
         case EXPENSE_CATEGORY.RENT:
-            return { bg: COLORS.accentTint, icon: <Tractor size={20} color={COLORS.warning} /> };
+            return { bg: COLORS.accentTint, icon: <Tractor size={18} color={COLORS.warning} /> };
         case EXPENSE_CATEGORY.LABOUR:
-            return { bg: COLORS.infoBlueTint, icon: <HardHat size={20} color={COLORS.infoBlue} /> };
+            return { bg: COLORS.infoBlueTint, icon: <HardHat size={18} color={COLORS.infoBlue} /> };
         case EXPENSE_CATEGORY.ELECTRICITY:
-            return { bg: COLORS.warningTint, icon: <Zap size={20} color={COLORS.warning} /> };
+            return { bg: COLORS.warningTint, icon: <Zap size={18} color={COLORS.warning} /> };
         case EXPENSE_CATEGORY.LAND_RENT:
-            return { bg: COLORS.primaryTint, icon: <LandPlot size={20} color={COLORS.primary} /> };
+            return { bg: COLORS.primaryTint, icon: <LandPlot size={18} color={COLORS.primary} /> };
         case EXPENSE_CATEGORY.TRANSPORT:
-            return { bg: COLORS.peachTint, icon: <Truck size={20} color={COLORS.peach} /> };
+            return { bg: COLORS.peachTint, icon: <Truck size={18} color={COLORS.peach} /> };
         default:
-            return { bg: COLORS.surfaceMuted, icon: <Receipt size={20} color={COLORS.textSecondary} /> };
+            return { bg: COLORS.surfaceMuted, icon: <Receipt size={18} color={COLORS.textSecondary} /> };
     }
 };
 
@@ -49,6 +49,7 @@ export const ExpenseCard = ({ expense, onPress, onPayPress }: IExpenseCardProps)
     const statusPalette = STATUS_STYLE_MAP[expense.paymentStatus] || STATUS_STYLE_MAP[PAYMENT_STATUS.UNPAID];
     const iconMeta = renderCategoryIcon(expense.category);
     const pendingNumeric = Number(expense.pendingAmount || 0);
+    const photoCount = expense.attachmentUrls?.length ? expense.attachmentUrls.length : expense.attachmentUrl ? 1 : 0;
 
     const cropsSummary =
         expense.allocationScope === EXPENSE_ALLOCATION_SCOPE.GENERAL
@@ -61,74 +62,89 @@ export const ExpenseCard = ({ expense, onPress, onPayPress }: IExpenseCardProps)
                     .join(", ") + (expense.allocations.length > 2 ? ` +${expense.allocations.length - 2}` : "")
               : null;
 
+    const hasMetaLine = Boolean(
+        expense.refType === EXPENSE_REF_TYPE.LABOUR || expense.refType === EXPENSE_REF_TYPE.LEASE || expense.farm?.name || cropsSummary || expense.contact?.name || photoCount > 0,
+    );
+
     return (
-        <ScalePressable onPress={onPress} activeScale={0.98}>
+        <ScalePressable onPress={onPress} activeScale={0.985}>
             <View style={styles.card}>
-                <View style={styles.topRow}>
+                <View style={styles.mainRow}>
                     <View style={[styles.iconBox, { backgroundColor: iconMeta.bg }]}>{iconMeta.icon}</View>
 
-                    <View style={styles.titleCol}>
-                        <Text style={styles.itemName} numberOfLines={1}>
-                            {expense.itemName}
-                        </Text>
-                        <Text style={styles.metaDateLine} numberOfLines={1}>
-                            {formatDisplayDate(expense.expenseDate)} • {t(`expenses.categories.${expense.category}`)}
-                        </Text>
-                    </View>
+                    <View style={styles.contentCol}>
+                        <View style={styles.lineOneRow}>
+                            <Text style={styles.itemName} numberOfLines={1}>
+                                {expense.itemName}
+                            </Text>
+                            <View style={styles.amountArrowGroup}>
+                                <Text style={styles.totalAmount}>{formatRupees(expense.totalAmount)}</Text>
+                                <ChevronRight size={15} color={COLORS.textMuted} />
+                            </View>
+                        </View>
 
-                    <View style={[styles.statusPill, { backgroundColor: statusPalette.bg }]}>
-                        <Text style={[styles.statusText, { color: statusPalette.text }]}>{t(`expenses.statuses.${expense.paymentStatus}`)}</Text>
-                    </View>
-                </View>
+                        <View style={styles.lineTwoRow}>
+                            <Text style={styles.metaDateLine} numberOfLines={1}>
+                                {formatDisplayDate(expense.expenseDate)} • {t(`expenses.categories.${expense.category}`)}
+                            </Text>
+                            <View style={[styles.statusPill, { backgroundColor: statusPalette.bg }]}>
+                                <Text style={[styles.statusText, { color: statusPalette.text }]}>{t(`expenses.statuses.${expense.paymentStatus}`)}</Text>
+                            </View>
+                        </View>
 
-                <View style={styles.tagsRow}>
-                    {expense.refType === EXPENSE_REF_TYPE.LABOUR ? (
-                        <View style={[styles.tagPill, { backgroundColor: COLORS.infoBlueTint }]}>
-                            <Text style={[styles.tagText, { color: COLORS.infoBlue }]}>{t("expenses.systemBadgeLabour")}</Text>
-                        </View>
-                    ) : null}
-                    {expense.refType === EXPENSE_REF_TYPE.LEASE ? (
-                        <View style={[styles.tagPill, { backgroundColor: COLORS.warningTint }]}>
-                            <Text style={[styles.tagText, { color: COLORS.warning }]}>{t("expenses.systemBadgeLease")}</Text>
-                        </View>
-                    ) : null}
-                    {expense.farm?.name ? (
-                        <View style={styles.tagPill}>
-                            <LandPlot size={11} color={COLORS.primary} />
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {expense.farm.name}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {cropsSummary ? (
-                        <View style={styles.tagPill}>
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {cropsSummary}
-                            </Text>
-                        </View>
-                    ) : null}
-                    {expense.contact?.name ? (
-                        <View style={styles.tagPill}>
-                            <Store size={11} color={COLORS.peach} />
-                            <Text style={styles.tagText} numberOfLines={1}>
-                                {expense.contact.name}
-                            </Text>
-                        </View>
-                    ) : null}
-                </View>
-
-                <View style={styles.footerRow}>
-                    <View style={styles.amountCol}>
-                        <Text style={styles.totalAmount}>{formatRupees(expense.totalAmount)}</Text>
-                        {pendingNumeric > 0 ? (
-                            <Text style={styles.pendingText}>
-                                {t("expenses.pendingLabel")}: {formatRupees(pendingNumeric)}
-                            </Text>
+                        {hasMetaLine ? (
+                            <View style={styles.inlineMetaRow}>
+                                {expense.refType === EXPENSE_REF_TYPE.LABOUR ? (
+                                    <View style={[styles.systemBadge, { backgroundColor: COLORS.infoBlueTint }]}>
+                                        <Text style={[styles.systemBadgeText, { color: COLORS.infoBlue }]}>{t("expenses.systemBadgeLabour")}</Text>
+                                    </View>
+                                ) : null}
+                                {expense.refType === EXPENSE_REF_TYPE.LEASE ? (
+                                    <View style={[styles.systemBadge, { backgroundColor: COLORS.warningTint }]}>
+                                        <Text style={[styles.systemBadgeText, { color: COLORS.warning }]}>{t("expenses.systemBadgeLease")}</Text>
+                                    </View>
+                                ) : null}
+                                {expense.farm?.name ? (
+                                    <View style={styles.inlineChip}>
+                                        <LandPlot size={11} color={COLORS.primary} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {expense.farm.name}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                {cropsSummary ? (
+                                    <Text style={styles.inlineChipText} numberOfLines={1}>
+                                        {expense.farm?.name ? "• " : ""}
+                                        {cropsSummary}
+                                    </Text>
+                                ) : null}
+                                {expense.contact?.name ? (
+                                    <View style={styles.inlineChip}>
+                                        {expense.farm?.name || cropsSummary ? <Text style={styles.dotSep}>•</Text> : null}
+                                        <Store size={11} color={COLORS.peach} />
+                                        <Text style={styles.inlineChipText} numberOfLines={1}>
+                                            {expense.contact.name}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                {photoCount > 0 ? (
+                                    <View style={styles.photoCountChip}>
+                                        <ImageIcon size={10} color={COLORS.primary} />
+                                        <Text style={styles.photoCountText}>{photoCount}</Text>
+                                    </View>
+                                ) : null}
+                            </View>
                         ) : null}
                     </View>
+                </View>
 
-                    <View style={styles.footerRight}>
-                        {pendingNumeric > 0 && onPayPress ? (
+                {pendingNumeric > 0 ? (
+                    <View style={styles.footerRow}>
+                        <Text style={styles.pendingText}>
+                            {t("expenses.pendingLabel")}: {formatRupees(pendingNumeric)}
+                        </Text>
+
+                        {onPayPress ? (
                             <Pressable
                                 onPress={(e) => {
                                     e.stopPropagation();
@@ -137,13 +153,12 @@ export const ExpenseCard = ({ expense, onPress, onPayPress }: IExpenseCardProps)
                                 style={styles.payNowBtn}
                                 hitSlop={6}
                             >
-                                <Wallet size={13} color={COLORS.primary} />
+                                <Wallet size={12} color={COLORS.primary} />
                                 <Text style={styles.payNowText}>{t("expenses.payNowBtn")}</Text>
                             </Pressable>
                         ) : null}
-                        <ChevronRight size={17} color={COLORS.textMuted} />
                     </View>
-                </View>
+                ) : null}
             </View>
         </ScalePressable>
     );
@@ -152,115 +167,150 @@ export const ExpenseCard = ({ expense, onPress, onPayPress }: IExpenseCardProps)
 const styles = StyleSheet.create({
     card: {
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md + 2,
         borderWidth: 1,
         borderColor: COLORS.border,
-        padding: SPACING.md,
-        marginBottom: SPACING.sm + 2,
+        paddingHorizontal: SPACING.md - 2,
+        paddingVertical: SPACING.sm + 1,
+        marginBottom: SPACING.xs + 3,
         shadowColor: "#1F2937",
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
+        shadowOpacity: 0.03,
+        shadowRadius: 2,
         elevation: 1,
     },
-    topRow: {
+    mainRow: {
         flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.sm,
+        alignItems: "flex-start",
+        gap: SPACING.sm + 2,
     },
     iconBox: {
-        width: 40,
-        height: 40,
-        borderRadius: RADIUS.md,
+        width: 36,
+        height: 36,
+        borderRadius: RADIUS.sm + 2,
         alignItems: "center",
         justifyContent: "center",
+        marginTop: 1,
     },
-    titleCol: {
+    contentCol: {
         flex: 1,
+        gap: 3,
+    },
+    lineOneRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACING.sm,
     },
     itemName: {
+        flex: 1,
+        fontSize: FONT_SIZES.md - 1,
+        fontWeight: "800",
+        color: COLORS.textPrimary,
+    },
+    amountArrowGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 2,
+    },
+    totalAmount: {
         fontSize: FONT_SIZES.md,
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
+    lineTwoRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACING.sm,
+    },
     metaDateLine: {
-        fontSize: FONT_SIZES.xs,
+        flex: 1,
+        fontSize: 11.5,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginTop: 2,
     },
     statusPill: {
-        paddingHorizontal: 9,
-        paddingVertical: 4,
+        paddingHorizontal: 7,
+        paddingVertical: 1.5,
         borderRadius: RADIUS.pill,
     },
     statusText: {
-        fontSize: 11,
+        fontSize: 10.5,
         fontWeight: "800",
     },
-    tagsRow: {
+    inlineMetaRow: {
         flexDirection: "row",
         flexWrap: "wrap",
-        gap: 6,
-        marginTop: SPACING.sm,
-    },
-    tagPill: {
-        flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        backgroundColor: COLORS.surfaceMuted,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
+        gap: 5,
+        marginTop: 1,
+    },
+    systemBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 1,
         borderRadius: RADIUS.sm,
     },
-    tagText: {
-        fontSize: 11,
+    systemBadgeText: {
+        fontSize: 10.5,
+        fontWeight: "700",
+    },
+    inlineChip: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
+        flexShrink: 1,
+    },
+    inlineChipText: {
+        fontSize: 11.5,
         fontWeight: "600",
         color: COLORS.textSecondary,
+    },
+    dotSep: {
+        fontSize: 11,
+        color: COLORS.textMuted,
+    },
+    photoCountChip: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
+        backgroundColor: COLORS.primaryTint,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: RADIUS.pill,
+    },
+    photoCountText: {
+        fontSize: 10.5,
+        fontWeight: "700",
+        color: COLORS.primary,
     },
     footerRow: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: SPACING.sm + 2,
-        paddingTop: SPACING.sm,
+        marginTop: SPACING.xs + 2,
+        paddingTop: SPACING.xs + 2,
         borderTopWidth: 1,
         borderTopColor: COLORS.surfaceMuted,
     },
-    amountCol: {
-        flexDirection: "row",
-        alignItems: "baseline",
-        gap: SPACING.sm,
-        flex: 1,
-    },
-    totalAmount: {
-        fontSize: FONT_SIZES.lg,
-        fontWeight: "800",
-        color: COLORS.textPrimary,
-    },
     pendingText: {
-        fontSize: FONT_SIZES.xs,
+        fontSize: 12,
         fontWeight: "700",
         color: COLORS.danger,
-    },
-    footerRight: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.xs,
     },
     payNowBtn: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 5,
+        gap: 4,
         backgroundColor: COLORS.primaryTint,
         borderWidth: 1,
-        borderColor: "#B7DFC2",
+        borderColor: COLORS.primary,
         paddingHorizontal: 10,
-        paddingVertical: 5,
+        paddingVertical: 3.5,
         borderRadius: RADIUS.pill,
     },
     payNowText: {
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: "800",
         color: COLORS.primary,
     },

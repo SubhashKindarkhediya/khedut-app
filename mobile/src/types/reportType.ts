@@ -74,3 +74,101 @@ export interface IPendingDuesResponse {
     toPay: Array<IPendingPartyGroup<IPendingPayItem>>;
     toReceive: Array<IPendingPartyGroup<IPendingReceiveItem>>;
 }
+
+export interface ICropPnlItem {
+    cropId: string;
+    cropCode: string;
+    cropName: string;
+    seasonType: SEASON_TYPE;
+    areaValue: number;
+    areaUnit: string;
+    farmId: string;
+    farmName: string | null;
+    totalExpense: number;
+    paidExpense: number;
+    pendingExpense: number;
+    totalIncome: number;
+    receivedIncome: number;
+    pendingIncome: number;
+    netProfit: number;
+    cashSurplus: number;
+    profitPerAreaUnit: number | null;
+}
+
+export interface IGroupedCropPnlItem {
+    groupKey: string;
+    cropCode: string;
+    cropName: string;
+    cropsCount: number;
+    totalArea: number | null;
+    areaUnit: string;
+    farms: string[];
+    totalExpense: number;
+    totalIncome: number;
+    netProfit: number;
+}
+
+export interface ICropProfitLossResponse {
+    farmYear: { id: string; label: string } | null;
+    perCrop: ICropPnlItem[];
+    groupedByCropType: IGroupedCropPnlItem[];
+    general: {
+        expenseCount: number;
+        incomeCount: number;
+        totalExpense: number;
+        totalIncome: number;
+        netProfit: number;
+    };
+    overallTotals: {
+        totalExpense: number;
+        totalIncome: number;
+        netProfit: number;
+    };
+}
+
+export interface IExpenseBreakdownItem {
+    category: EXPENSE_CATEGORY;
+    kind: string;
+    entryCount: number;
+    totalAmount: number;
+    paidAmount: number;
+    pendingAmount: number;
+    percentage: number;
+}
+
+export interface IExpenseBreakdownResponse {
+    farmYear: { id: string; label: string } | null;
+    grandTotal: number;
+    breakdown: IExpenseBreakdownItem[];
+}
+
+export interface IPartyLedgerEntry {
+    date: string;
+    entryType: string;
+    description: string;
+    amount: number;
+    status?: string;
+}
+
+export interface IPartyLedgerResponse {
+    contact: {
+        id: string;
+        name: string;
+        phone: string | null;
+        contactType: CONTACT_TYPE;
+        isSelf: boolean;
+    };
+    summary: {
+        totalBilledAsSupplier: number;
+        paidToSupplier: number;
+        pendingToPayParty: number;
+        totalSoldAsBuyer: number;
+        receivedFromBuyer: number;
+        pendingToReceiveFromParty: number;
+        partnerPaidOutOfPocket: number;
+        partnerCollectedCash: number;
+        settlementsPaid: number;
+        settlementsReceived: number;
+    };
+    entries: IPartyLedgerEntry[];
+}

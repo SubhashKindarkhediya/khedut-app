@@ -2,14 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, Check, Trash2 } from "lucide-react-native";
-import { useEffect, useMemo } from "react";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, ScreenWrapper } from "@/components/ui";
+import { ActivityIndicator, Alert, Pressable, type ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
 import { AREA_UNIT, COLORS, CROP_STATUS, CROP_TYPE, FONT_SIZES, RADIUS, SEASON_TYPE, SPACING } from "@/constants";
 import { cropService, farmService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, useAppStore } from "@/store";
 import { extractApiErrorMessage, extractFirstFormError, getOpenFarmsForYear, getTodayIsoDate, sanitizeDecimalInput } from "@/utils";
 import { cropFormSchema, type TCropFormValues } from "@/validations";
 
@@ -37,9 +37,29 @@ export default function CropFormScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
     const activeFarmYear = useAppStore((state) => state.activeFarmYear);
-    const params = useLocalSearchParams<{ id?: string; defaultFarmId?: string; defaultSeasonType?: SEASON_TYPE }>();
+    const params = useLocalSearchParams<{ id?: string; defaultFarmId?: string; defaultSeasonType?: SEASON_TYPE; focusSection?: string }>();
     const cropId = params.id;
     const isEditMode = Boolean(cropId);
+    const isStatusFocused = isEditMode && params.focusSection === "status";
+
+    const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+    const datesCardYRef = useRef<number | null>(null);
+    const statusBlockYRef = useRef<number | null>(null);
+    const hasAutoScrolledRef = useRef(false);
+
+    const tryScrollToStatus = useCallback(() => {
+        if (!isStatusFocused || hasAutoScrolledRef.current) {
+            return;
+        }
+        if (datesCardYRef.current === null || statusBlockYRef.current === null) {
+            return;
+        }
+        hasAutoScrolledRef.current = true;
+        const targetY = Math.max(0, datesCardYRef.current + statusBlockYRef.current - 16);
+        setTimeout(() => {
+            scrollRef.current?.scrollTo({ y: targetY, animated: true });
+        }, 160);
+    }, [isStatusFocused]);
 
     const initialSeason = params.defaultSeasonType && SEASONS_LIST.includes(params.defaultSeasonType) ? params.defaultSeasonType : null;
 
@@ -219,7 +239,7 @@ export default function CropFormScreen() {
             router.back();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -230,7 +250,7 @@ export default function CropFormScreen() {
             router.back();
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -262,6 +282,7 @@ export default function CropFormScreen() {
     return (
         <ScreenWrapper
             scrollable
+            scrollRef={scrollRef}
             contentContainerStyle={styles.container}
             footer={
                 isFormReady ? (
@@ -272,7 +293,7 @@ export default function CropFormScreen() {
                             (values) => saveMutation.mutate(values),
                             (formErrors) => {
                                 const firstKey = extractFirstFormError(formErrors);
-                                Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.cropNameRequired"));
+                                showErrorToast(firstKey ? t(firstKey) : t("validation.cropNameRequired"));
                             },
                         )}
                         loading={saveMutation.isPending || deleteMutation.isPending}
@@ -291,6 +312,8 @@ export default function CropFormScreen() {
                     </Pressable>
                 ) : null}
             </View>
+
+            {!isEditMode ? <ViewingOldYearBanner /> : null}
 
             {isLoadingInitial ? (
                 <View style={styles.centerLoader}>
@@ -448,74 +471,96 @@ export default function CropFormScreen() {
                         ) : null}
                     </AppCard>
 
-                    <AppCard style={styles.card}>
-                        <Text style={styles.sectionTitle}>{t("crops.datesSection")}</Text>
+                    <View
+                        onLayout={(event) => {
+                            datesCardYRef.current = event.nativeEvent.layout.y;
+                            tryScrollToStatus();
+                        }}
+                    >
+                        <AppCard style={styles.card}>
+                            <Text style={styles.sectionTitle}>{t("crops.datesSection")}</Text>
 
-                        {isEditMode ? (
-                            <View style={styles.statusBlock}>
-                                <Text style={styles.fieldLabel}>{t("crops.statusLabel")}</Text>
-                                <View style={styles.statusRow}>
-                                    {CROP_STATUS_LIST.map((statusKey) => {
-                                        const isSelected = currentStatus === statusKey;
-                                        return (
-                                            <Pressable
-                                                key={statusKey}
-                                                onPress={() => {
-                                                    setValue("status", statusKey);
-                                                    if (statusKey === CROP_STATUS.HARVESTED && !currentHarvestDate) {
-                                                        setValue("harvestDate", getTodayIsoDate());
-                                                    }
-                                                }}
-                                                style={[styles.statusPill, isSelected && styles.statusPillSelected]}
-                                            >
-                                                <Text style={[styles.statusPillText, isSelected && styles.statusPillTextSelected]}>{t(`crops.statuses.${statusKey}`)}</Text>
-                                            </Pressable>
-                                        );
-                                    })}
+                            {isEditMode ? (
+                                <View
+                                    onLayout={(event) => {
+                                        statusBlockYRef.current = event.nativeEvent.layout.y;
+                                        tryScrollToStatus();
+                                    }}
+                                    style={[styles.statusBlock, isStatusFocused && styles.statusBlockHighlighted]}
+                                >
+                                    <Text style={[styles.fieldLabel, isStatusFocused && styles.statusLabelHighlighted]}>{t("crops.statusLabel")}</Text>
+                                    <View style={styles.statusRow}>
+                                        {CROP_STATUS_LIST.map((statusKey) => {
+                                            const isSelected = currentStatus === statusKey;
+                                            return (
+                                                <Pressable
+                                                    key={statusKey}
+                                                    onPress={() => {
+                                                        setValue("status", statusKey);
+                                                        if (statusKey === CROP_STATUS.HARVESTED && !currentHarvestDate) {
+                                                            setValue("harvestDate", getTodayIsoDate());
+                                                        }
+                                                    }}
+                                                    style={[styles.statusPill, isSelected && styles.statusPillSelected]}
+                                                >
+                                                    <Text style={[styles.statusPillText, isSelected && styles.statusPillTextSelected]}>{t(`crops.statuses.${statusKey}`)}</Text>
+                                                </Pressable>
+                                            );
+                                        })}
+                                    </View>
+                                    {isStatusFocused ? <Text style={styles.statusFocusHint}>{t("crops.statusUpdateHighlightHint")}</Text> : null}
                                 </View>
-                            </View>
-                        ) : null}
+                            ) : null}
 
-                        <Controller
-                            control={control}
-                            name="sowingDate"
-                            render={({ field: { onChange, onBlur, value } }) => (
-                                <AppDatePicker
-                                    label={t("crops.sowingDateLabel")}
-                                    placeholder={t("crops.datePlaceholder")}
-                                    value={value}
-                                    onBlur={onBlur}
-                                    onChange={onChange}
-                                    error={errors.sowingDate?.message ? t(errors.sowingDate.message) : undefined}
-                                />
-                            )}
-                        />
-
-                        {isEditMode || currentStatus !== CROP_STATUS.ACTIVE ? (
                             <Controller
                                 control={control}
-                                name="harvestDate"
+                                name="sowingDate"
                                 render={({ field: { onChange, onBlur, value } }) => (
                                     <AppDatePicker
-                                        label={t("crops.harvestDateLabel")}
+                                        label={t("crops.sowingDateLabel")}
                                         placeholder={t("crops.datePlaceholder")}
                                         value={value}
                                         onBlur={onBlur}
                                         onChange={onChange}
-                                        error={errors.harvestDate?.message ? t(errors.harvestDate.message) : undefined}
+                                        error={errors.sowingDate?.message ? t(errors.sowingDate.message) : undefined}
                                     />
                                 )}
                             />
-                        ) : null}
 
-                        <Controller
-                            control={control}
-                            name="notes"
-                            render={({ field: { onChange, onBlur, value } }) => (
-                                <AppInput label={t("crops.notesLabel")} placeholder={t("crops.notesPlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} multiline numberOfLines={2} />
-                            )}
-                        />
-                    </AppCard>
+                            {isEditMode || currentStatus !== CROP_STATUS.ACTIVE ? (
+                                <Controller
+                                    control={control}
+                                    name="harvestDate"
+                                    render={({ field: { onChange, onBlur, value } }) => (
+                                        <AppDatePicker
+                                            label={t("crops.harvestDateLabel")}
+                                            placeholder={t("crops.datePlaceholder")}
+                                            value={value}
+                                            onBlur={onBlur}
+                                            onChange={onChange}
+                                            error={errors.harvestDate?.message ? t(errors.harvestDate.message) : undefined}
+                                        />
+                                    )}
+                                />
+                            ) : null}
+
+                            <Controller
+                                control={control}
+                                name="notes"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <AppInput
+                                        label={t("crops.notesLabel")}
+                                        placeholder={t("crops.notesPlaceholder")}
+                                        value={value}
+                                        onBlur={onBlur}
+                                        onChangeText={onChange}
+                                        multiline
+                                        numberOfLines={2}
+                                    />
+                                )}
+                            />
+                        </AppCard>
+                    </View>
                 </>
             )}
         </ScreenWrapper>
@@ -682,6 +727,23 @@ const styles = StyleSheet.create({
     },
     statusBlock: {
         marginBottom: SPACING.md,
+    },
+    statusBlockHighlighted: {
+        backgroundColor: COLORS.primaryTint,
+        borderWidth: 1.5,
+        borderColor: COLORS.primary,
+        borderRadius: RADIUS.md,
+        padding: SPACING.sm + 2,
+    },
+    statusLabelHighlighted: {
+        color: COLORS.primary,
+        fontWeight: "800",
+    },
+    statusFocusHint: {
+        fontSize: FONT_SIZES.xs,
+        color: COLORS.primary,
+        fontWeight: "600",
+        marginTop: SPACING.xs + 2,
     },
     statusRow: {
         flexDirection: "row",

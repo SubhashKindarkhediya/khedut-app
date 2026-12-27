@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AppToastBanner } from "@/components/ui";
 import { queryClient } from "@/configs/queryClient";
 import { COLORS } from "@/constants";
 import { useAuthStore } from "@/store";
@@ -28,6 +29,7 @@ export default function RootLayout() {
                             contentStyle: { backgroundColor: COLORS.background },
                         }}
                     />
+                    <AppToastBanner />
                 </QueryClientProvider>
             </SafeAreaProvider>
         </GestureHandlerRootView>

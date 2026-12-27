@@ -5,11 +5,11 @@ import { ArrowLeft, KeyRound } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppButton, AppCard, FadeInSlide, OtpBoxInput, ScreenWrapper } from "@/components/ui";
 import { COLORS, DEFAULT_COUNTRY_CODE, FONT_SIZES, OTP_PURPOSE, RADIUS, ROUTES, SPACING } from "@/constants";
 import { authService } from "@/services";
-import { useAppStore, useAuthStore } from "@/store";
+import { showErrorToast, useAppStore, useAuthStore } from "@/store";
 import { extractApiErrorMessage } from "@/utils";
 import { type TVerifyOtpFormValues, verifyOtpSchema } from "@/validations";
 
@@ -73,7 +73,7 @@ export default function VerifyOtpScreen() {
             }
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 
@@ -92,7 +92,7 @@ export default function VerifyOtpScreen() {
             }
         },
         onError: (error) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(error));
+            showErrorToast(extractApiErrorMessage(error));
         },
     });
 

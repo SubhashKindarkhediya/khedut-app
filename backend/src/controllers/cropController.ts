@@ -1,10 +1,15 @@
 import type { NextFunction, Request, Response } from "express";
 import { autoInjectable, delay, inject } from "tsyringe";
-import { HTTP_STATUS, type SEASON_TYPE } from "../constants/app";
+import { HTTP_STATUS, META_APPROVAL_STATUS, type SEASON_TYPE } from "../constants/app";
 import { CROP_ERROR_MESSAGES, ERROR_MESSAGES } from "../constants/errorMessages";
 import { CROP_SUCCESS_MESSAGES } from "../constants/successMessages";
 import { ApiError } from "../helpers/apiError";
 import { isAdminUser, normalizeOptionalString, sendSuccessResponse } from "../helpers/utils";
+import { UserFarmMetaModel } from "../models/mongodb/userFarmMetaModel";
+import { Crop } from "../models/psql/cropModel";
+import { ExpenseAllocation } from "../models/psql/expenseAllocationModel";
+import { IncomeAllocation } from "../models/psql/incomeAllocationModel";
+import { PartnerSettlement } from "../models/psql/settlementModel";
 import { CropService } from "../services/Concrete/cropService";
 import { FarmService } from "../services/Concrete/farmService";
 import { FarmYearService } from "../services/Concrete/farmYearService";
@@ -218,6 +223,23 @@ export class CropController {
 
             if (!isAdminUser(req) && existingRecord.userId !== req.user?.id) {
                 throw new ApiError(HTTP_STATUS.FORBIDDEN, CROP_ERROR_MESSAGES.FORBIDDEN);
+            }
+
+            const [expAllocRef, incAllocRef, settlementRef, childCropRef, metaRef] = await Promise.all([
+                ExpenseAllocation.findOne({ where: { cropId: reqData.id }, attributes: ["id"] }),
+                IncomeAllocation.findOne({ where: { cropId: reqData.id }, attributes: ["id"] }),
+                PartnerSettlement.findOne({ where: { cropId: reqData.id }, attributes: ["id"] }),
+                Crop.findOne({ where: { parentCropId: reqData.id }, attributes: ["id"] }),
+                UserFarmMetaModel.findOne({
+                    cropIds: reqData.id,
+                    status: { $in: [META_APPROVAL_STATUS.PENDING, META_APPROVAL_STATUS.ACCEPTED] },
+                })
+                    .select("_id")
+                    .lean(),
+            ]);
+
+            if (expAllocRef || incAllocRef || settlementRef || childCropRef || metaRef) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, CROP_ERROR_MESSAGES.HAS_LINKED_RECORDS);
             }
 
             const deletedCount = await this.cropService.delete(

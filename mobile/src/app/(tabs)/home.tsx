@@ -1,12 +1,14 @@
 import { router } from "expo-router";
 import { Milk, ShoppingBag, Tractor, TrendingUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { FadeInSlide, LanguageDropdown, ScreenWrapper } from "@/components/ui";
-import { COLORS, FONT_SIZES, ROUTES, SPACING } from "@/constants";
+import { COLORS, FONT_SIZES, RADIUS, ROUTES, SPACING } from "@/constants";
 import { GridModuleCard, HeroFarmingCard } from "@/modules/home/ModuleCard";
 import { useAuthStore } from "@/store";
 import { getTimeGreetingKey } from "@/utils";
+
+const APP_LOGO = require("../../../assets/icon.png");
 
 export default function HomeScreen() {
     const { t } = useTranslation();
@@ -17,19 +19,28 @@ export default function HomeScreen() {
 
     return (
         <ScreenWrapper scrollable contentContainerStyle={styles.container}>
-            <FadeInSlide delay={0} offsetY={8}>
+            <FadeInSlide delay={0} offsetY={6}>
                 <View style={styles.header}>
-                    <View style={styles.headerText}>
-                        <Text style={styles.greetingSmall}>{t(greetingKey)}</Text>
-                        <Text style={styles.farmerName} numberOfLines={1}>
-                            {displayName}
+                    <View style={styles.brandRow}>
+                        <Image source={APP_LOGO} style={styles.brandLogo} resizeMode="cover" />
+                        <Text style={styles.brandName} numberOfLines={1}>
+                            {t("common.brandName")}
                         </Text>
                     </View>
                     <LanguageDropdown />
                 </View>
             </FadeInSlide>
 
-            <FadeInSlide delay={70} offsetY={16}>
+            <FadeInSlide delay={40} offsetY={8}>
+                <View style={styles.greetingBlock}>
+                    <Text style={styles.greetingSmall}>{t(greetingKey)}</Text>
+                    <Text style={styles.farmerName} numberOfLines={1}>
+                        {displayName}
+                    </Text>
+                </View>
+            </FadeInSlide>
+
+            <FadeInSlide delay={80} offsetY={16}>
                 <HeroFarmingCard title={t("home.modules.farmingTitle")} description={t("home.modules.farmingDesc")} ctaLabel={t("common.open")} onPress={() => router.push(ROUTES.TABS_FARMING)} />
             </FadeInSlide>
 
@@ -56,27 +67,49 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
     container: {
-        paddingTop: SPACING.md,
+        paddingTop: SPACING.sm + 2,
         paddingBottom: SPACING.xl,
     },
     header: {
         flexDirection: "row",
-        alignItems: "flex-start",
+        alignItems: "center",
         justifyContent: "space-between",
         gap: SPACING.md,
-        marginBottom: SPACING.md,
+        paddingBottom: SPACING.sm + 2,
+        marginBottom: SPACING.sm + 2,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
-    headerText: {
+    brandRow: {
         flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACING.sm + 2,
+    },
+    brandLogo: {
+        width: 44,
+        height: 44,
+        borderRadius: RADIUS.md,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+    },
+    brandName: {
+        fontSize: FONT_SIZES.lg,
+        fontWeight: "800",
+        color: COLORS.primary,
+        flexShrink: 1,
+    },
+    greetingBlock: {
+        marginBottom: SPACING.sm + 4,
     },
     greetingSmall: {
-        fontSize: FONT_SIZES.sm,
+        fontSize: FONT_SIZES.xs + 1,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginBottom: 2,
+        marginBottom: 1,
     },
     farmerName: {
-        fontSize: FONT_SIZES.xxl,
+        fontSize: FONT_SIZES.xl,
         fontWeight: "800",
         color: COLORS.textPrimary,
     },

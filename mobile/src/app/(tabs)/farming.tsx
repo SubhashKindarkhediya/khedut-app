@@ -1,16 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { ArrowDownLeft, ArrowUpRight, Calendar, Check, ChevronDown, ChevronRight, Clock, Handshake, HardHat, LandPlot, Plus, Sprout, Users, X } from "lucide-react-native";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Calendar, Check, ChevronDown, ChevronRight, Clock, Handshake, HardHat, LandPlot, Plus, Sprout, Users, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScalePressable, ScreenWrapper } from "@/components/ui";
+import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScalePressable, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
 import { COLORS, COMMON_STATUS, CROP_STATUS, FONT_SIZES, LAND_TYPE, META_APPROVAL_STATUS, RADIUS, ROUTES, SEASON_TYPE, SPACING, TOUCH_TARGET } from "@/constants";
 import { CropCard } from "@/modules/farming/CropCard";
 import { YearCarryForwardCard } from "@/modules/farming/YearCarryForwardCard";
 import { contactService, cropService, farmService, farmYearService, reportService, userFarmMetaService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, useAppStore } from "@/store";
 import { extractApiErrorMessage, formatRupees, getOpenFarmsForYear, getPreviousFarmYear, getSuggestedFarmYear, parseFarmYearStartYear } from "@/utils";
 
 const SEASON_FILTERS: Array<"ALL" | SEASON_TYPE> = ["ALL", SEASON_TYPE.KHARIF, SEASON_TYPE.RABI, SEASON_TYPE.SUMMER, SEASON_TYPE.YEARLONG];
@@ -278,7 +278,7 @@ export default function FarmingScreen() {
             setNewYearBannerDismissed(true);
         },
         onError: (err) => {
-            Alert.alert(t("common.error"), extractApiErrorMessage(err));
+            showErrorToast(extractApiErrorMessage(err));
         },
     });
 
@@ -302,6 +302,7 @@ export default function FarmingScreen() {
                     showsVerticalScrollIndicator={false}
                     refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefreshAll} tintColor={COLORS.primary} />}
                 >
+                    <ViewingOldYearBanner />
                     {showNewYearPrompt ? (
                         <View style={styles.newYearBanner}>
                             <View style={styles.newYearBannerTop}>
@@ -382,9 +383,13 @@ export default function FarmingScreen() {
                                 <AppButton title={farms.length === 0 ? `+ ${t("farms.addFarm")}` : `+ ${t("crops.addCrop")}`} onPress={handleOnboardingPrimaryCta} style={styles.onboardingCta} />
 
                                 {farms.length > 0 ? (
-                                    <Pressable onPress={() => setSkipOnboarding(true)} style={styles.skipBtn}>
-                                        <Text style={styles.skipText}>{t("khetiHub.openHubDirectly")}</Text>
-                                    </Pressable>
+                                    <AppButton
+                                        title={t("khetiHub.openHubDirectly")}
+                                        variant="outline"
+                                        icon={<ArrowRight size={16} color={COLORS.primary} />}
+                                        onPress={() => setSkipOnboarding(true)}
+                                        style={styles.skipBtn}
+                                    />
                                 ) : null}
                             </AppCard>
 
@@ -458,24 +463,30 @@ export default function FarmingScreen() {
                                     <View style={styles.incExpRow}>
                                         <View style={styles.incExpItem}>
                                             <View style={[styles.incExpCircle, { backgroundColor: COLORS.primary }]}>
-                                                <ArrowDownLeft size={17} color={COLORS.textOnPrimary} />
+                                                <ArrowDownLeft size={14} color={COLORS.textOnPrimary} />
                                             </View>
                                             <View style={styles.incExpTextCol}>
                                                 <Text style={styles.incExpLabel}>{t("khetiHub.totalIncome")}</Text>
                                                 <Text style={styles.incExpAmount} numberOfLines={1}>
                                                     {formatRupees(totals.totalIncome)}
                                                 </Text>
+                                                <Text style={styles.incExpSubText} numberOfLines={1}>
+                                                    {t("khetiHub.receivedHint", { amount: formatRupees(totals.totalReceivedIncome) })}
+                                                </Text>
                                             </View>
                                         </View>
 
                                         <View style={styles.incExpItem}>
                                             <View style={[styles.incExpCircle, { backgroundColor: COLORS.danger }]}>
-                                                <ArrowUpRight size={17} color={COLORS.textOnPrimary} />
+                                                <ArrowUpRight size={14} color={COLORS.textOnPrimary} />
                                             </View>
                                             <View style={styles.incExpTextCol}>
                                                 <Text style={styles.incExpLabel}>{t("khetiHub.totalExpense")}</Text>
                                                 <Text style={styles.incExpAmount} numberOfLines={1}>
                                                     {formatRupees(totals.totalExpenses)}
+                                                </Text>
+                                                <Text style={styles.incExpSubText} numberOfLines={1}>
+                                                    {t("khetiHub.paidHint", { amount: formatRupees(totals.totalPaidExpenses) })}
                                                 </Text>
                                             </View>
                                         </View>
@@ -491,7 +502,7 @@ export default function FarmingScreen() {
                                         </Text>
                                     </View>
 
-                                    {/* Bottom Warm Cream Strip: Receivable / Payable / Cash In Hand */}
+                                    {/* Bottom Warm Cream Strip: Receivable / Payable */}
                                     <View style={styles.bottomMetricsStrip}>
                                         <View style={styles.bottomMetricCol}>
                                             <Text style={styles.bottomMetricLabel} numberOfLines={1}>
@@ -502,21 +513,14 @@ export default function FarmingScreen() {
                                             </Text>
                                         </View>
 
+                                        <View style={styles.bottomMetricDivider} />
+
                                         <View style={styles.bottomMetricCol}>
                                             <Text style={styles.bottomMetricLabel} numberOfLines={1}>
                                                 {t("khetiHub.payable")}
                                             </Text>
                                             <Text style={[styles.bottomMetricValue, { color: COLORS.accent }]} numberOfLines={1}>
                                                 {formatRupees(totals.totalPendingPay)}
-                                            </Text>
-                                        </View>
-
-                                        <View style={styles.bottomMetricCol}>
-                                            <Text style={styles.bottomMetricLabel} numberOfLines={1}>
-                                                {t("khetiHub.cashInHand")}
-                                            </Text>
-                                            <Text style={[styles.bottomMetricValue, { color: COLORS.textPrimary }]} numberOfLines={1}>
-                                                {formatRupees(totals.cashSurplus)}
                                             </Text>
                                         </View>
                                     </View>
@@ -586,10 +590,10 @@ export default function FarmingScreen() {
                                 <ScalePressable onPress={() => router.push(ROUTES.FARMING_FARMS)} style={styles.flexOne} contentStyle={[styles.masterBox, styles.masterBoxFarm]}>
                                     <View style={styles.masterBoxTop}>
                                         <View style={styles.masterBoxIcon}>
-                                            <LandPlot size={18} color={COLORS.primary} />
+                                            <LandPlot size={15} color={COLORS.primary} />
                                         </View>
                                         <View style={styles.masterBoxArrow}>
-                                            <ChevronRight size={13} color={COLORS.primary} />
+                                            <ChevronRight size={12} color={COLORS.primary} />
                                         </View>
                                     </View>
                                     <Text style={styles.masterBoxTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -605,13 +609,25 @@ export default function FarmingScreen() {
                                     </View>
                                 </ScalePressable>
 
-                                <ScalePressable onPress={() => router.push(ROUTES.FARMING_CROPS)} style={styles.flexOne} contentStyle={[styles.masterBox, styles.masterBoxCrop]}>
+                                <ScalePressable
+                                    onPress={() =>
+                                        router.push({
+                                            pathname: ROUTES.FARMING_CROPS,
+                                            params: {
+                                                ...(activeFarmFilter ? { defaultFarmId: activeFarmFilter } : {}),
+                                                ...(selectedSeason !== "ALL" ? { defaultSeasonType: selectedSeason } : {}),
+                                            },
+                                        })
+                                    }
+                                    style={styles.flexOne}
+                                    contentStyle={[styles.masterBox, styles.masterBoxCrop]}
+                                >
                                     <View style={styles.masterBoxTop}>
                                         <View style={styles.masterBoxIcon}>
-                                            <Sprout size={18} color={COLORS.mintGreen} />
+                                            <Sprout size={15} color={COLORS.mintGreen} />
                                         </View>
                                         <View style={styles.masterBoxArrow}>
-                                            <ChevronRight size={13} color={COLORS.mintGreen} />
+                                            <ChevronRight size={12} color={COLORS.mintGreen} />
                                         </View>
                                     </View>
                                     <Text style={styles.masterBoxTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -630,10 +646,10 @@ export default function FarmingScreen() {
                                 <ScalePressable onPress={() => router.push(ROUTES.FARMING_CONTACTS)} style={styles.flexOne} contentStyle={[styles.masterBox, styles.masterBoxContact]}>
                                     <View style={styles.masterBoxTop}>
                                         <View style={styles.masterBoxIcon}>
-                                            <Users size={18} color={COLORS.peach} />
+                                            <Users size={15} color={COLORS.peach} />
                                         </View>
                                         <View style={styles.masterBoxArrow}>
-                                            <ChevronRight size={13} color={COLORS.peach} />
+                                            <ChevronRight size={12} color={COLORS.peach} />
                                         </View>
                                     </View>
                                     <Text style={styles.masterBoxTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -1035,14 +1051,7 @@ const styles = StyleSheet.create({
         marginTop: SPACING.md,
     },
     skipBtn: {
-        alignItems: "center",
-        paddingTop: SPACING.md,
-        paddingBottom: 4,
-    },
-    skipText: {
-        fontSize: FONT_SIZES.sm,
-        fontWeight: "700",
-        color: COLORS.primary,
+        marginTop: SPACING.sm,
     },
     onboardingContactCard: {
         flexDirection: "row",
@@ -1132,10 +1141,11 @@ const styles = StyleSheet.create({
     },
     ledgerCard: {
         backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.xl,
+        borderRadius: RADIUS.lg,
         borderWidth: 1,
         borderColor: "#E5DFD5",
-        padding: SPACING.md,
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm + 4,
         shadowColor: "#1F2937",
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.06,
@@ -1147,7 +1157,7 @@ const styles = StyleSheet.create({
         alignItems: "flex-start",
         justifyContent: "space-between",
         gap: SPACING.sm,
-        marginBottom: SPACING.sm + 2,
+        marginBottom: SPACING.xs + 2,
     },
     ledgerHeaderTextCol: {
         flex: 1,
@@ -1161,11 +1171,11 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginTop: 2,
+        marginTop: 1,
     },
     statusBadge: {
         paddingHorizontal: 10,
-        paddingVertical: 4,
+        paddingVertical: 3,
         borderRadius: RADIUS.pill,
     },
     statusBadgeProfit: {
@@ -1185,28 +1195,28 @@ const styles = StyleSheet.create({
         color: COLORS.danger,
     },
     netLabel: {
-        fontSize: FONT_SIZES.xs,
+        fontSize: 11,
         fontWeight: "600",
         color: COLORS.textSecondary,
     },
     netAmount: {
-        fontSize: 32,
+        fontSize: 25,
         fontWeight: "800",
         color: COLORS.primary,
-        marginTop: 2,
-        letterSpacing: -0.5,
+        marginTop: 1,
+        letterSpacing: -0.3,
     },
     netAmountLoss: {
         color: COLORS.danger,
     },
     balanceLoader: {
         alignSelf: "flex-start",
-        marginVertical: SPACING.sm,
+        marginVertical: SPACING.xs + 2,
     },
     incExpRow: {
         flexDirection: "row",
         gap: SPACING.md,
-        marginTop: SPACING.md,
+        marginTop: SPACING.sm + 2,
     },
     incExpItem: {
         flex: 1,
@@ -1215,8 +1225,8 @@ const styles = StyleSheet.create({
         gap: SPACING.sm,
     },
     incExpCircle: {
-        width: 34,
-        height: 34,
+        width: 26,
+        height: 26,
         borderRadius: RADIUS.pill,
         alignItems: "center",
         justifyContent: "center",
@@ -1230,16 +1240,22 @@ const styles = StyleSheet.create({
         color: COLORS.textSecondary,
     },
     incExpAmount: {
-        fontSize: FONT_SIZES.md,
+        fontSize: FONT_SIZES.sm + 1,
         fontWeight: "800",
         color: COLORS.textPrimary,
         marginTop: 1,
     },
+    incExpSubText: {
+        fontSize: 10.5,
+        fontWeight: "600",
+        color: COLORS.textSecondary,
+        marginTop: 1,
+    },
     progressSection: {
-        marginTop: SPACING.md,
+        marginTop: SPACING.sm + 2,
     },
     progressTrack: {
-        height: 6,
+        height: 5,
         borderRadius: RADIUS.pill,
         backgroundColor: COLORS.successTint,
         overflow: "hidden",
@@ -1256,19 +1272,25 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginTop: 6,
+        marginTop: 4,
     },
     bottomMetricsStrip: {
         flexDirection: "row",
+        alignItems: "center",
         backgroundColor: COLORS.background,
         borderRadius: RADIUS.md,
-        paddingVertical: SPACING.sm + 2,
+        paddingVertical: SPACING.sm,
         paddingHorizontal: SPACING.sm,
-        marginTop: SPACING.md,
+        marginTop: SPACING.sm + 2,
     },
     bottomMetricCol: {
         flex: 1,
-        paddingHorizontal: 4,
+        paddingHorizontal: SPACING.sm,
+    },
+    bottomMetricDivider: {
+        width: 1,
+        height: 28,
+        backgroundColor: COLORS.border,
     },
     bottomMetricLabel: {
         fontSize: 11,
@@ -1350,9 +1372,10 @@ const styles = StyleSheet.create({
         gap: SPACING.sm,
     },
     masterBox: {
-        borderRadius: RADIUS.lg,
+        borderRadius: RADIUS.md,
         borderWidth: 1,
-        padding: SPACING.sm + 2,
+        paddingHorizontal: SPACING.sm + 2,
+        paddingVertical: SPACING.sm,
         shadowColor: "#1F2937",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.04,
@@ -1375,12 +1398,12 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        marginBottom: SPACING.sm,
+        marginBottom: SPACING.xs + 1,
     },
     masterBoxIcon: {
-        width: 34,
-        height: 34,
-        borderRadius: RADIUS.md,
+        width: 28,
+        height: 28,
+        borderRadius: RADIUS.sm,
         backgroundColor: COLORS.surface,
         alignItems: "center",
         justifyContent: "center",
@@ -1391,15 +1414,15 @@ const styles = StyleSheet.create({
         elevation: 1,
     },
     masterBoxArrow: {
-        width: 22,
-        height: 22,
+        width: 20,
+        height: 20,
         borderRadius: RADIUS.pill,
         backgroundColor: COLORS.surface,
         alignItems: "center",
         justifyContent: "center",
     },
     masterBoxTitle: {
-        fontSize: FONT_SIZES.md,
+        fontSize: FONT_SIZES.sm + 1,
         fontWeight: "800",
         color: COLORS.textPrimary,
     },
@@ -1407,14 +1430,14 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: "600",
         color: COLORS.textSecondary,
-        marginTop: 2,
+        marginTop: 1,
     },
     masterBoxBadge: {
         alignSelf: "flex-start",
-        marginTop: SPACING.sm,
+        marginTop: SPACING.xs + 2,
         backgroundColor: COLORS.surface,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
+        paddingHorizontal: 7,
+        paddingVertical: 2,
         borderRadius: RADIUS.pill,
     },
     masterBoxBadgeText: {

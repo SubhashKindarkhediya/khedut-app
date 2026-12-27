@@ -5,11 +5,11 @@ import { ArrowLeft, Check } from "lucide-react-native";
 import { useEffect, useMemo, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper } from "@/components/ui";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
 import { COLORS, CONTACT_TYPE, EXPENSE_ALLOCATION_SCOPE, EXPENSE_SPLIT_MODE, FONT_SIZES, META_MEMBER_TYPE, PAYMENT_MODE, RADIUS, SPACING, TOUCH_TARGET, WAGE_TYPE } from "@/constants";
 import { contactService, cropService, farmService, labourService, userFarmMetaService } from "@/services";
-import { useAppStore } from "@/store";
+import { showErrorToast, useAppStore } from "@/store";
 import type { ICreateLabourPayload, IUpdateLabourPayload } from "@/types";
 import { extractApiErrorMessage, extractFirstFormError, formatRupees, getActiveContactsList, getOpenFarmsForYear, getTodayIsoDate, resolveCropAllocationPayload, sanitizeDecimalInput } from "@/utils";
 import { labourFormSchema, type TLabourFormValues, toRupeePaise } from "@/validations";
@@ -280,7 +280,12 @@ export default function LabourFormScreen() {
     };
 
     const toggleCropSelection = (cropId: string) => {
+        const exists = selectedCropIds.includes(cropId);
         if (selectedScope === EXPENSE_ALLOCATION_SCOPE.SINGLE_CROP) {
+            if (exists) {
+                setValue("cropIds", [], { shouldValidate: true });
+                return;
+            }
             setValue("cropIds", [cropId], { shouldValidate: true });
             const pickedCrop = crops.find((c) => c.id === cropId);
             if (pickedCrop && !selectedFarmId) {
@@ -288,7 +293,6 @@ export default function LabourFormScreen() {
             }
             return;
         }
-        const exists = selectedCropIds.includes(cropId);
         const updated = exists ? selectedCropIds.filter((id) => id !== cropId) : [...selectedCropIds, cropId];
         setValue("cropIds", updated, { shouldValidate: true });
     };
@@ -393,12 +397,14 @@ export default function LabourFormScreen() {
                 queryClient.invalidateQueries({ queryKey: ["expenses"] }),
                 queryClient.invalidateQueries({ queryKey: ["contacts"] }),
                 queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+                queryClient.invalidateQueries({ queryKey: ["pendingDues"] }),
+                queryClient.invalidateQueries({ queryKey: ["settlementCalculate"] }),
             ]);
             router.back();
         },
         onError: (error) => {
             const msg = error instanceof Error && !("response" in error) ? error.message : extractApiErrorMessage(error);
-            Alert.alert(t("common.error"), msg);
+            showErrorToast(msg);
         },
     });
 
@@ -427,7 +433,7 @@ export default function LabourFormScreen() {
                             (values) => saveMutation.mutate(values),
                             (formErrors) => {
                                 const firstKey = extractFirstFormError(formErrors);
-                                Alert.alert(t("common.error"), firstKey ? t(firstKey) : t("validation.amountInvalid"));
+                                showErrorToast(firstKey ? t(firstKey) : t("validation.amountInvalid"));
                             },
                         )}
                         loading={saveMutation.isPending}
@@ -441,6 +447,8 @@ export default function LabourFormScreen() {
                 </Pressable>
                 <Text style={styles.title}>{isEditMode ? t("labours.editTitle") : t("labours.addLabour")}</Text>
             </View>
+
+            {!isEditMode ? <ViewingOldYearBanner /> : null}
 
             {!isFormReady ? (
                 <View style={styles.center}>
