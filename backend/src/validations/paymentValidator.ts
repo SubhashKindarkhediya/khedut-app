@@ -28,7 +28,7 @@ class PaymentValidator extends BaseCrudValidator<IPaymentAttributes & TPaymentCr
         super(paymentBaseSchema, {
             create: {
                 required: ["targetType", "targetId", "amount", "paymentDate"],
-                forbidden: ["id", "counterpartyContactId", "farmYearId", "startDate", "endDate"],
+                forbidden: ["id", "counterpartyContactId", "startDate", "endDate"],
                 customFields: {
                     paymentMode: enumFieldAlternatives(PAYMENT_MODE).default(PAYMENT_MODE.CASH),
                 },

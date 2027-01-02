@@ -26,6 +26,7 @@ export interface IPayment extends ICommonTimestamps {
 }
 
 export interface ICreatePaymentPayload {
+    farmYearId?: string | null;
     targetType: PAYMENT_TARGET_TYPE;
     targetId: string;
     direction?: PAYMENT_DIRECTION;

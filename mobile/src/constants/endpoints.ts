@@ -80,4 +80,46 @@ export const API_ENDPOINTS = {
     UPLOAD: {
         IMAGE: "/upload/image",
     },
+    EQUIPMENT: {
+        BASE: "/equipment",
+        PAGINATED: "/equipment/paginatedRecords",
+        BY_ID: (id: string) => `/equipment/${id}`,
+    },
+    USER_EQUIPMENT_META: {
+        BASE: "/userEquipmentMeta",
+        PAGINATED: "/userEquipmentMeta/paginatedRecords",
+        CONTEXT: "/userEquipmentMeta/context",
+        BY_ID: (id: string) => `/userEquipmentMeta/${id}`,
+    },
+    EQUIPMENT_RENTAL: {
+        BASE: "/equipmentRental",
+        PAGINATED: "/equipmentRental/paginatedRecords",
+        BY_ID: (id: string) => `/equipmentRental/${id}`,
+    },
+    EQUIPMENT_EXPENSE: {
+        BASE: "/equipmentExpense",
+        PAGINATED: "/equipmentExpense/paginatedRecords",
+        BY_ID: (id: string) => `/equipmentExpense/${id}`,
+    },
+    EQUIPMENT_REPORT: {
+        DASHBOARD: "/equipmentReport/dashboard",
+        BY_EQUIPMENT: "/equipmentReport/byEquipment",
+        PARTY_LEDGER: "/equipmentReport/partyLedger",
+        DRIVER_LEDGER: "/equipmentReport/driverLedger",
+    },
+    MANDI: {
+        DISTRICTS: "/mandi/districts",
+        YARDS: "/mandi/yards",
+        YARD_BY_ID: (yardId: string) => `/mandi/yards/${yardId}`,
+        YARD_PRICES: (yardId: string) => `/mandi/yards/${yardId}/prices`,
+        COMMODITIES: "/mandi/commodities",
+        CATEGORIES: "/mandi/commodities/categories",
+        COMMODITY_COMPARE: (commodityId: string) => `/mandi/commodities/${commodityId}/compare`,
+        PRICES_BY_YARDS: "/mandi/prices/yards",
+        PRICE_HISTORY: "/mandi/prices/history",
+        MY_CROPS_PRICES: "/mandi/my-crops/prices",
+        PREFERENCES: "/mandi/preferences",
+        FAVORITE_YARD: (yardId: string) => `/mandi/preferences/favorites/yard/${yardId}`,
+        FAVORITE_COMMODITY: (commodityId: string) => `/mandi/preferences/favorites/commodity/${commodityId}`,
+    },
 } as const;

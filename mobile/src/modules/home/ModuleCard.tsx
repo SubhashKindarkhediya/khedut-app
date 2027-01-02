@@ -20,16 +20,20 @@ export const HeroFarmingCard = ({ title, description, ctaLabel, onPress }: IHero
                 <View style={styles.heroDecorCircle} />
                 <View style={styles.heroDecorCircleSmall} />
 
-                <View style={styles.heroIconBox}>
-                    <KhetiHisabIcon size={34} />
+                <View style={styles.heroTopRow}>
+                    <View style={styles.heroIconBox}>
+                        <KhetiHisabIcon size={30} />
+                    </View>
+                    <Text style={styles.heroTitle} numberOfLines={1}>
+                        {title}
+                    </Text>
                 </View>
 
-                <Text style={styles.heroTitle}>{title}</Text>
                 <Text style={styles.heroDescription}>{description}</Text>
 
                 <View style={styles.heroCtaPill}>
                     <Text style={styles.heroCtaText}>{ctaLabel}</Text>
-                    <ArrowRight size={16} color={COLORS.primary} />
+                    <ArrowRight size={15} color={COLORS.primary} />
                 </View>
             </View>
         </ScalePressable>
@@ -38,26 +42,49 @@ export const HeroFarmingCard = ({ title, description, ctaLabel, onPress }: IHero
 
 interface IGridModuleCardProps {
     title: string;
+    subtitle?: string;
     icon: ReactNode;
     iconBgColor: string;
     statusLabel?: string;
     isAvailable?: boolean;
+    accentColor?: string;
+    accentTint?: string;
+    accentBorder?: string;
     onPress?: () => void;
 }
 
-export const GridModuleCard = ({ title, icon, iconBgColor, statusLabel, isAvailable = false, onPress }: IGridModuleCardProps) => {
+export const GridModuleCard = ({
+    title,
+    subtitle,
+    icon,
+    iconBgColor,
+    statusLabel,
+    isAvailable = false,
+    accentColor = COLORS.equipmentPrimary,
+    accentTint = COLORS.equipmentPrimaryTint,
+    accentBorder = COLORS.equipmentPrimaryBorder,
+    onPress,
+}: IGridModuleCardProps) => {
     const { t } = useTranslation();
     const badgeLabel = statusLabel || t("common.comingSoon");
 
     return (
         <ScalePressable onPress={isAvailable ? onPress : undefined} disabled={!isAvailable} activeScale={0.96} style={styles.gridWrapper}>
-            <View style={styles.gridCard}>
+            <View style={[styles.gridCard, isAvailable ? styles.gridCardAvailable : styles.gridCardUpcoming]}>
                 <View style={[styles.gridIconBox, { backgroundColor: iconBgColor }]}>{icon}</View>
-                <Text style={styles.gridTitle} numberOfLines={1}>
-                    {title}
-                </Text>
-                <View style={[styles.statusBadge, isAvailable ? styles.statusBadgeActive : styles.statusBadgeSoon]}>
-                    <Text style={[styles.statusBadgeText, isAvailable ? styles.statusBadgeTextActive : styles.statusBadgeTextSoon]}>{badgeLabel}</Text>
+                <View style={styles.gridTextWrap}>
+                    <Text style={styles.gridTitle} numberOfLines={2}>
+                        {title}
+                    </Text>
+                    {subtitle ? (
+                        <Text style={styles.gridSubtitle} numberOfLines={1}>
+                            {subtitle}
+                        </Text>
+                    ) : null}
+                </View>
+                <View style={[styles.statusBadge, isAvailable ? [styles.statusBadgeActive, { backgroundColor: accentTint, borderColor: accentBorder }] : styles.statusBadgeSoon]}>
+                    <Text style={[styles.statusBadgeText, isAvailable ? [styles.statusBadgeTextActive, { color: accentColor }] : styles.statusBadgeTextSoon]}>{badgeLabel}</Text>
+                    {isAvailable ? <ArrowRight size={13} color={accentColor} strokeWidth={2.5} /> : null}
                 </View>
             </View>
         </ScalePressable>
@@ -68,20 +95,21 @@ const styles = StyleSheet.create({
     heroCard: {
         backgroundColor: COLORS.primary,
         borderRadius: RADIUS.xl,
-        padding: SPACING.lg,
+        paddingHorizontal: SPACING.md + 4,
+        paddingVertical: SPACING.md + 2,
         overflow: "hidden",
         shadowColor: COLORS.primary,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.24,
-        shadowRadius: 12,
-        elevation: 5,
+        shadowOffset: { width: 0, height: 5 },
+        shadowOpacity: 0.22,
+        shadowRadius: 10,
+        elevation: 4,
     },
     heroDecorCircle: {
         position: "absolute",
         top: -36,
         right: -36,
-        width: 150,
-        height: 150,
+        width: 140,
+        height: 140,
         borderRadius: 999,
         backgroundColor: "rgba(247, 223, 110, 0.09)",
     },
@@ -89,21 +117,26 @@ const styles = StyleSheet.create({
         position: "absolute",
         bottom: -24,
         right: 40,
-        width: 72,
-        height: 72,
+        width: 68,
+        height: 68,
         borderRadius: 999,
         backgroundColor: "rgba(255, 255, 255, 0.05)",
     },
+    heroTopRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACING.sm + 2,
+        marginBottom: SPACING.xs + 3,
+    },
     heroIconBox: {
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 40,
         borderRadius: RADIUS.md,
         backgroundColor: COLORS.background,
         borderWidth: 1,
         borderColor: "rgba(255, 255, 255, 0.5)",
         alignItems: "center",
         justifyContent: "center",
-        marginBottom: SPACING.sm + 2,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
@@ -111,16 +144,16 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     heroTitle: {
-        fontSize: FONT_SIZES.xl + 2,
+        flex: 1,
+        fontSize: FONT_SIZES.xl,
         fontWeight: "800",
         color: COLORS.textOnPrimary,
-        marginBottom: SPACING.xs,
     },
     heroDescription: {
         fontSize: FONT_SIZES.sm,
-        color: "rgba(255, 255, 255, 0.88)",
+        color: "rgba(255, 255, 255, 0.9)",
         lineHeight: 19,
-        marginBottom: SPACING.md,
+        marginBottom: SPACING.sm + 4,
     },
     heroCtaPill: {
         flexDirection: "row",
@@ -129,11 +162,11 @@ const styles = StyleSheet.create({
         gap: SPACING.xs,
         backgroundColor: COLORS.surface,
         borderRadius: RADIUS.pill,
-        paddingHorizontal: SPACING.md + 4,
-        paddingVertical: SPACING.sm,
+        paddingHorizontal: SPACING.md + 2,
+        paddingVertical: SPACING.xs + 3,
     },
     heroCtaText: {
-        fontSize: FONT_SIZES.md,
+        fontSize: FONT_SIZES.sm + 1,
         fontWeight: "700",
         color: COLORS.primary,
     },
@@ -141,9 +174,10 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     gridCard: {
+        flex: 1,
         backgroundColor: COLORS.surface,
         borderRadius: RADIUS.lg,
-        padding: SPACING.md + 2,
+        padding: SPACING.md,
         borderWidth: 1,
         borderColor: COLORS.border,
         shadowColor: "#000",
@@ -152,28 +186,53 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
+    gridCardAvailable: {
+        borderColor: "#CBD5E1",
+        shadowOpacity: 0.06,
+        elevation: 2,
+    },
+    gridCardUpcoming: {
+        backgroundColor: "#FCFBF9",
+    },
     gridIconBox: {
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 40,
         borderRadius: RADIUS.md,
         alignItems: "center",
         justifyContent: "center",
+        marginBottom: SPACING.sm,
+    },
+    gridTextWrap: {
+        gap: 2,
         marginBottom: SPACING.sm + 2,
     },
     gridTitle: {
-        fontSize: FONT_SIZES.md,
-        fontWeight: "700",
+        fontSize: 15,
+        fontWeight: "800",
         color: COLORS.textPrimary,
-        marginBottom: SPACING.sm,
+        lineHeight: 19,
+    },
+    gridSubtitle: {
+        fontSize: 11.5,
+        fontWeight: "600",
+        color: COLORS.textSecondary,
     },
     statusBadge: {
+        flexDirection: "row",
+        alignItems: "center",
         alignSelf: "flex-start",
+        marginTop: "auto",
+        gap: 4,
         borderRadius: RADIUS.pill,
         paddingHorizontal: SPACING.sm + 2,
-        paddingVertical: 3,
+        paddingVertical: 3.5,
     },
     statusBadgeActive: {
-        backgroundColor: COLORS.mintGreenTint,
+        backgroundColor: COLORS.equipmentPrimaryTint,
+        borderWidth: 1,
+        borderColor: COLORS.equipmentPrimaryBorder,
+        paddingHorizontal: SPACING.sm + 4,
+        paddingVertical: 4.5,
     },
     statusBadgeSoon: {
         backgroundColor: COLORS.accentTint,
@@ -183,7 +242,9 @@ const styles = StyleSheet.create({
         fontWeight: "700",
     },
     statusBadgeTextActive: {
-        color: COLORS.mintGreen,
+        color: COLORS.equipmentPrimary,
+        fontSize: 12.5,
+        fontWeight: "800",
     },
     statusBadgeTextSoon: {
         color: COLORS.warning,

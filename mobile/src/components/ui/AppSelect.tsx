@@ -1,10 +1,9 @@
 import { ChevronDown, ChevronRight, Search, UserPlus, X } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
-import { useKeyboardVisible } from "../../utils";
+import { BottomSheetModal } from "./BottomSheetModal";
 import { VoiceMicButton } from "./VoiceMicButton";
 
 export interface ISelectOption {
@@ -18,6 +17,7 @@ export interface ISelectOption {
 
 interface IAppSelectProps {
     label: string;
+    labelAccessory?: ReactNode;
     value: string;
     options: ISelectOption[];
     onChange: (value: string) => void;
@@ -29,12 +29,10 @@ interface IAppSelectProps {
     containerStyle?: ViewStyle;
 }
 
-export const AppSelect = ({ label, value, options, onChange, placeholder, modalTitle, searchable, searchPlaceholder, error, containerStyle }: IAppSelectProps) => {
+export const AppSelect = ({ label, labelAccessory, value, options, onChange, placeholder, modalTitle, searchable, searchPlaceholder, error, containerStyle }: IAppSelectProps) => {
     const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
     const [visible, setVisible] = useState(false);
     const [searchText, setSearchText] = useState("");
-    const isKeyboardOpen = useKeyboardVisible(visible);
 
     const selectedOption = options.find((opt) => opt.value === value);
     const showSearch = searchable ?? options.length > 6;
@@ -65,7 +63,14 @@ export const AppSelect = ({ label, value, options, onChange, placeholder, modalT
 
     return (
         <View style={[styles.container, containerStyle]}>
-            <Text style={styles.label}>{label}</Text>
+            {labelAccessory ? (
+                <View style={styles.labelRow}>
+                    <Text style={[styles.label, styles.labelInRow]}>{label}</Text>
+                    {labelAccessory}
+                </View>
+            ) : (
+                <Text style={styles.label}>{label}</Text>
+            )}
             <Pressable onPress={() => setVisible(true)} style={[styles.trigger, Boolean(error) && styles.errorBorder]}>
                 <View style={styles.triggerTextWrap}>
                     <Text style={[styles.triggerText, !selectedOption && styles.placeholderText]} numberOfLines={1}>
@@ -81,107 +86,102 @@ export const AppSelect = ({ label, value, options, onChange, placeholder, modalT
             </Pressable>
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
-                <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
-                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
-                    <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
-                        {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
-                        <View style={styles.sheetHeader}>
-                            <Text style={styles.sheetTitle} numberOfLines={1}>
-                                {modalTitle || label}
-                            </Text>
-                            <Pressable onPress={() => setVisible(false)} hitSlop={8} style={styles.closeBtn}>
-                                <X size={18} color={COLORS.textSecondary} />
-                            </Pressable>
-                        </View>
+            <BottomSheetModal visible={visible} onClose={() => setVisible(false)} maxHeightPct="78%" contentStyle={styles.sheetOverride}>
+                <View style={styles.sheetHeader}>
+                    <Text style={styles.sheetTitle} numberOfLines={1}>
+                        {modalTitle || label}
+                    </Text>
+                    <Pressable onPress={() => setVisible(false)} hitSlop={8} style={styles.closeBtn}>
+                        <X size={18} color={COLORS.textSecondary} />
+                    </Pressable>
+                </View>
 
-                        {showSearch ? (
-                            <View style={styles.searchBar}>
-                                <Search size={17} color={COLORS.textMuted} />
-                                <TextInput
-                                    style={styles.searchInput}
-                                    value={searchText}
-                                    onChangeText={setSearchText}
-                                    placeholder={searchPlaceholder || t("phoneBook.searchPlaceholder")}
-                                    placeholderTextColor={COLORS.textMuted}
-                                />
-                                {searchText ? (
-                                    <Pressable onPress={() => setSearchText("")} hitSlop={8}>
-                                        <X size={16} color={COLORS.textMuted} />
-                                    </Pressable>
-                                ) : null}
-                                <VoiceMicButton value={searchText} onChangeText={setSearchText} />
-                            </View>
-                        ) : null}
-
-                        <FlatList
-                            data={filteredOptions}
-                            keyExtractor={(item) => `${item.value}::${item.label}`}
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator={false}
-                            contentContainerStyle={styles.listContent}
-                            renderItem={({ item }) => {
-                                const isSelected = item.value === value;
-                                if (item.isAction) {
-                                    const cleanActionTitle = item.label.replace(/^\+\s*/, "");
-                                    return (
-                                        <Pressable
-                                            onPress={() => {
-                                                onChange(item.value);
-                                                setVisible(false);
-                                            }}
-                                            style={[styles.actionRow, isSelected && styles.actionRowSelected]}
-                                        >
-                                            <View style={styles.actionIconWrap}>
-                                                <UserPlus size={16} color={COLORS.primary} />
-                                            </View>
-                                            <Text style={styles.actionLabel} numberOfLines={1}>
-                                                {cleanActionTitle}
-                                            </Text>
-                                            <ChevronRight size={17} color={COLORS.primary} />
-                                        </Pressable>
-                                    );
-                                }
-
-                                return (
-                                    <Pressable
-                                        onPress={() => {
-                                            onChange(item.value);
-                                            setVisible(false);
-                                        }}
-                                        style={[styles.optionRow, isSelected && styles.optionRowSelected]}
-                                    >
-                                        <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected, item.isMuted && styles.radioOuterMuted]}>
-                                            {isSelected ? <View style={styles.radioInner} /> : null}
-                                        </View>
-                                        <View style={styles.optionTextCol}>
-                                            <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected, item.isMuted && styles.optionLabelMuted]} numberOfLines={2}>
-                                                {item.label}
-                                            </Text>
-                                            {item.subtitle ? (
-                                                <Text style={styles.optionSubtitle} numberOfLines={1}>
-                                                    {item.subtitle}
-                                                </Text>
-                                            ) : null}
-                                        </View>
-                                        {item.badge ? (
-                                            <View style={[styles.badge, isSelected && styles.badgeSelected]}>
-                                                <Text style={styles.badgeText}>{item.badge}</Text>
-                                            </View>
-                                        ) : null}
-                                    </Pressable>
-                                );
-                            }}
-                            ListEmptyComponent={
-                                <View style={styles.emptyBox}>
-                                    <Search size={24} color={COLORS.textMuted} />
-                                    <Text style={styles.emptyText}>{t("common.noSearchResults")}</Text>
-                                </View>
-                            }
+                {showSearch ? (
+                    <View style={styles.searchBar}>
+                        <Search size={17} color={COLORS.textMuted} />
+                        <TextInput
+                            style={styles.searchInput}
+                            value={searchText}
+                            onChangeText={setSearchText}
+                            placeholder={searchPlaceholder || t("phoneBook.searchPlaceholder")}
+                            placeholderTextColor={COLORS.textMuted}
                         />
+                        {searchText ? (
+                            <Pressable onPress={() => setSearchText("")} hitSlop={8}>
+                                <X size={16} color={COLORS.textMuted} />
+                            </Pressable>
+                        ) : null}
+                        <VoiceMicButton value={searchText} onChangeText={setSearchText} />
                     </View>
-                </KeyboardAvoidingView>
-            </Modal>
+                ) : null}
+
+                <FlatList
+                    style={styles.list}
+                    data={filteredOptions}
+                    keyExtractor={(item) => `${item.value}::${item.label}`}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.listContent}
+                    renderItem={({ item }) => {
+                        const isSelected = item.value === value;
+                        if (item.isAction) {
+                            const cleanActionTitle = item.label.replace(/^\+\s*/, "");
+                            return (
+                                <Pressable
+                                    onPress={() => {
+                                        onChange(item.value);
+                                        setVisible(false);
+                                    }}
+                                    style={[styles.actionRow, isSelected && styles.actionRowSelected]}
+                                >
+                                    <View style={styles.actionIconWrap}>
+                                        <UserPlus size={16} color={COLORS.primary} />
+                                    </View>
+                                    <Text style={styles.actionLabel} numberOfLines={1}>
+                                        {cleanActionTitle}
+                                    </Text>
+                                    <ChevronRight size={17} color={COLORS.primary} />
+                                </Pressable>
+                            );
+                        }
+
+                        return (
+                            <Pressable
+                                onPress={() => {
+                                    onChange(item.value);
+                                    setVisible(false);
+                                }}
+                                style={[styles.optionRow, isSelected && styles.optionRowSelected]}
+                            >
+                                <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected, item.isMuted && styles.radioOuterMuted]}>
+                                    {isSelected ? <View style={styles.radioInner} /> : null}
+                                </View>
+                                <View style={styles.optionTextCol}>
+                                    <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected, item.isMuted && styles.optionLabelMuted]} numberOfLines={2}>
+                                        {item.label}
+                                    </Text>
+                                    {item.subtitle ? (
+                                        <Text style={styles.optionSubtitle} numberOfLines={1}>
+                                            {item.subtitle}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                                {item.badge ? (
+                                    <View style={[styles.badge, isSelected && styles.badgeSelected]}>
+                                        <Text style={styles.badgeText}>{item.badge}</Text>
+                                    </View>
+                                ) : null}
+                            </Pressable>
+                        );
+                    }}
+                    ListEmptyComponent={
+                        <View style={styles.emptyBox}>
+                            <Search size={24} color={COLORS.textMuted} />
+                            <Text style={styles.emptyText}>{t("common.noSearchResults")}</Text>
+                        </View>
+                    }
+                />
+            </BottomSheetModal>
         </View>
     );
 };
@@ -190,11 +190,22 @@ const styles = StyleSheet.create({
     container: {
         marginBottom: SPACING.md,
     },
+    labelRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: SPACING.xs,
+        marginBottom: SPACING.xs,
+    },
     label: {
         fontSize: FONT_SIZES.sm,
         fontWeight: "600",
         color: COLORS.textPrimary,
         marginBottom: SPACING.xs,
+    },
+    labelInRow: {
+        marginBottom: 0,
     },
     trigger: {
         minHeight: TOUCH_TARGET.minHeight,
@@ -245,32 +256,12 @@ const styles = StyleSheet.create({
         color: COLORS.danger,
         marginTop: SPACING.xs,
     },
-    backdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "flex-end",
-    },
-    sheet: {
-        backgroundColor: COLORS.surface,
-        borderTopLeftRadius: RADIUS.xl,
-        borderTopRightRadius: RADIUS.xl,
+    sheetOverride: {
+        paddingHorizontal: 0,
         paddingTop: SPACING.sm,
-        paddingBottom: SPACING.lg,
-        maxHeight: "78%",
     },
-    sheetFullScreen: {
-        flex: 1,
-        maxHeight: "100%",
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-    },
-    dragHandle: {
-        width: 40,
-        height: 4,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.border,
-        alignSelf: "center",
-        marginBottom: SPACING.sm,
+    list: {
+        flexShrink: 1,
     },
     sheetHeader: {
         flexDirection: "row",

@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Pressable, type ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppCard, AppDatePicker, AppInput, AppSelect, FormStickyFooter, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
-import { AREA_UNIT, COLORS, CROP_STATUS, CROP_TYPE, FONT_SIZES, RADIUS, SEASON_TYPE, SPACING } from "@/constants";
+import { AREA_UNIT, COLORS, CROP_STATUS, CROP_TYPE, FONT_SIZES, RADIUS, SEASON_TYPE, SPACING, TOUCH_TARGET } from "@/constants";
 import { cropService, farmService } from "@/services";
 import { showErrorToast, useAppStore } from "@/store";
 import { extractApiErrorMessage, extractFirstFormError, getOpenFarmsForYear, getTodayIsoDate, sanitizeDecimalInput } from "@/utils";
@@ -574,12 +574,22 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: SPACING.md,
+        paddingTop: SPACING.md,
+        paddingBottom: SPACING.sm + 2,
         gap: SPACING.sm,
-        marginBottom: SPACING.xs,
+        marginBottom: SPACING.md,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
-        padding: SPACING.xs,
+        width: TOUCH_TARGET.smallHeight,
+        height: TOUCH_TARGET.smallHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     title: {
         flex: 1,

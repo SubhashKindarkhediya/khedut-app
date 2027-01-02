@@ -21,6 +21,7 @@
         "lint:fix": "biome lint --write .",
         "format": "biome format --write .",
         "check": "biome check --write .",
+        "test": "vitest run",
         "run-script": "ts-node-dev --transpile-only src/scripts/index.ts"
     },
     "keywords": [],
@@ -65,6 +66,7 @@
         "@types/winston": "^2.4.4",
         "sequelize-cli": "^6.6.5",
         "ts-node-dev": "^2.0.0",
-        "typescript": "^5.9.3"
+        "typescript": "^5.9.3",
+        "vitest": "^5.1.2"
     }
 }

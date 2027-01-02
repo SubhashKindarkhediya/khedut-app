@@ -43,6 +43,15 @@ interface IEnvConfig {
     REDIS_PASSWORD: string;
     REDIS_DB: number;
     REDIS_TTL_SECONDS: number;
+    DATA_GOV_IN_API_KEY: string;
+    DATA_GOV_IN_BASE_URL: string;
+    DATA_GOV_IN_DAILY_RESOURCE_ID: string;
+    DATA_GOV_IN_VARIETY_RESOURCE_ID: string;
+    MANDI_SYNC_ENABLED: boolean;
+    MANDI_SYNC_TIMEZONE: string;
+    MANDI_SYNC_CRON: string;
+    MANDI_SYNC_TIMEOUT_MS: number;
+    MANDI_SYNC_MAX_RETRIES: number;
 }
 
 const envSchema = Joi.object<IEnvConfig>({
@@ -86,6 +95,15 @@ const envSchema = Joi.object<IEnvConfig>({
     REDIS_PASSWORD: Joi.string().allow("").default(""),
     REDIS_DB: Joi.number().integer().min(0).default(0),
     REDIS_TTL_SECONDS: Joi.number().integer().positive().default(1800),
+    DATA_GOV_IN_API_KEY: Joi.string().allow("").default(""),
+    DATA_GOV_IN_BASE_URL: Joi.string().uri().default("https://api.data.gov.in/resource"),
+    DATA_GOV_IN_DAILY_RESOURCE_ID: Joi.string().default("9ef84268-d588-465a-a308-a864a43d0070"),
+    DATA_GOV_IN_VARIETY_RESOURCE_ID: Joi.string().default("35985678-0d79-46b4-9ed6-6f13308a1d24"),
+    MANDI_SYNC_ENABLED: Joi.boolean().default(true),
+    MANDI_SYNC_TIMEZONE: Joi.string().default("Asia/Kolkata"),
+    MANDI_SYNC_CRON: Joi.string().default("30 12,16,20 * * *"),
+    MANDI_SYNC_TIMEOUT_MS: Joi.number().integer().positive().default(15000),
+    MANDI_SYNC_MAX_RETRIES: Joi.number().integer().min(0).max(5).default(3),
 }).unknown(true);
 
 const { error, value } = envSchema.validate(process.env, {

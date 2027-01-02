@@ -1,25 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Calendar, Check, ChevronDown, ChevronRight, Clock, Handshake, HardHat, LandPlot, Plus, Sprout, Users, X } from "lucide-react-native";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Calendar, Check, ChevronRight, Clock, Handshake, HardHat, LandPlot, Plus, Sprout, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, AppCard, FadeInSlide, FarmYearSwitcher, ScalePressable, ScreenWrapper, ViewingOldYearBanner } from "@/components/ui";
-import { COLORS, COMMON_STATUS, CROP_STATUS, FONT_SIZES, LAND_TYPE, META_APPROVAL_STATUS, RADIUS, ROUTES, SEASON_TYPE, SPACING, TOUCH_TARGET } from "@/constants";
+import { COLORS, COMMON_STATUS, CROP_STATUS, FONT_SIZES, LAND_TYPE, META_APPROVAL_STATUS, RADIUS, ROUTES, SPACING, TOUCH_TARGET } from "@/constants";
 import { CropCard } from "@/modules/farming/CropCard";
 import { YearCarryForwardCard } from "@/modules/farming/YearCarryForwardCard";
+import { KhetiHisabIcon } from "@/modules/home/KhetiHisabIcon";
 import { contactService, cropService, farmService, farmYearService, reportService, userFarmMetaService } from "@/services";
 import { showErrorToast, useAppStore } from "@/store";
 import { extractApiErrorMessage, formatRupees, getOpenFarmsForYear, getPreviousFarmYear, getSuggestedFarmYear, parseFarmYearStartYear } from "@/utils";
-
-const SEASON_FILTERS: Array<"ALL" | SEASON_TYPE> = ["ALL", SEASON_TYPE.KHARIF, SEASON_TYPE.RABI, SEASON_TYPE.SUMMER, SEASON_TYPE.YEARLONG];
-
-const LAND_BADGE_COLORS: Record<LAND_TYPE, { bg: string; text: string }> = {
-    [LAND_TYPE.OWN]: { bg: COLORS.successTint, text: COLORS.success },
-    [LAND_TYPE.LEASED]: { bg: COLORS.warningTint, text: COLORS.warning },
-    [LAND_TYPE.SHARECROP]: { bg: COLORS.mintGreenTint, text: COLORS.mintGreen },
-};
 
 export default function FarmingScreen() {
     const { t } = useTranslation();
@@ -28,10 +21,6 @@ export default function FarmingScreen() {
     const setActiveFarmYear = useAppStore((state) => state.setActiveFarmYear);
     const loadFarmYears = useAppStore((state) => state.loadFarmYears);
 
-    const [selectedFarmId, setSelectedFarmId] = useState<string>("ALL");
-    const [draftFarmId, setDraftFarmId] = useState<string>("ALL");
-    const [selectedSeason, setSelectedSeason] = useState<"ALL" | SEASON_TYPE>("ALL");
-    const [farmModalVisible, setFarmModalVisible] = useState(false);
     const [skipOnboarding, setSkipOnboarding] = useState(false);
     const [newYearBannerDismissed, setNewYearBannerDismissed] = useState(false);
     const [carryForwardDoneLoaded, setCarryForwardDoneLoaded] = useState(false);
@@ -102,21 +91,15 @@ export default function FarmingScreen() {
         enabled: Boolean(previousFarmYear?.id && activeFarmYear?.id),
     });
 
-    const activeFarmFilter = selectedFarmId !== "ALL" && openFarms.some((f) => f.id === selectedFarmId) ? selectedFarmId : undefined;
-    const activeSeasonFilter = selectedSeason !== "ALL" ? selectedSeason : undefined;
-
     const {
         data: dashboard,
-        isLoading: isLoadingDashboard,
         refetch: refetchDashboard,
         isRefetching: isRefetchingDashboard,
     } = useQuery({
-        queryKey: ["dashboard", activeFarmYear?.id, activeFarmFilter ?? "ALL", activeSeasonFilter ?? "ALL"],
+        queryKey: ["dashboard", activeFarmYear?.id],
         queryFn: () =>
             reportService.getDashboard({
                 farmYearId: activeFarmYear?.id,
-                ...(activeFarmFilter ? { farmId: activeFarmFilter } : {}),
-                ...(activeSeasonFilter ? { seasonType: activeSeasonFilter } : {}),
             }),
         enabled: Boolean(activeFarmYear?.id) && farms.length > 0,
     });
@@ -145,42 +128,12 @@ export default function FarmingScreen() {
         return t("farms.totalFarmsCount", { count: openFarms.length });
     }, [openFarms, t]);
 
-    const allFarmsModalSubtitle = useMemo(() => {
-        if (openFarms.length === 0) {
-            return t("farms.totalFarmsCount", { count: 0 });
-        }
-        const countLabel = t("farms.totalFarmsCount", { count: openFarms.length });
-        const totalArea = openFarms.reduce((sum, farm) => sum + Number(farm.areaValue || 0), 0);
-        const firstUnit = openFarms[0]?.areaUnit;
-        const allSameUnit = openFarms.every((f) => f.areaUnit === firstUnit);
-        if (allSameUnit && firstUnit) {
-            const cleanArea = Number(totalArea.toFixed(2));
-            return `${countLabel} • ${cleanArea} ${t(`farms.areaUnits.${firstUnit}`)}`;
-        }
-        return countLabel;
-    }, [openFarms, t]);
-
     const activeCropsCount = useMemo(() => crops.filter((crop) => crop.status === CROP_STATUS.ACTIVE).length, [crops]);
 
-    const filteredPreviewCrops = useMemo(() => {
-        const matching = crops.filter((crop) => {
-            if (activeFarmFilter && crop.farmId !== activeFarmFilter) {
-                return false;
-            }
-            if (activeSeasonFilter) {
-                const cropSeasons = crop.seasons && crop.seasons.length > 0 ? crop.seasons : [crop.seasonType];
-                if (!cropSeasons.includes(activeSeasonFilter)) {
-                    return false;
-                }
-            }
-            return true;
-        });
-        const activeOnly = matching.filter((c) => c.status === CROP_STATUS.ACTIVE);
-        return (activeOnly.length > 0 ? activeOnly : matching).slice(0, 3);
-    }, [crops, activeFarmFilter, activeSeasonFilter]);
-
-    const selectedFarmLabel = activeFarmFilter ? farmNameById.get(activeFarmFilter) || t("khetiHub.allFarms") : t("khetiHub.allFarms");
-    const activeSeasonLabel = t(`crops.seasons.${selectedSeason}`);
+    const previewCrops = useMemo(() => {
+        const activeOnly = crops.filter((c) => c.status === CROP_STATUS.ACTIVE);
+        return (activeOnly.length > 0 ? activeOnly : crops).slice(0, 3);
+    }, [crops]);
 
     const showOnboarding = !isLoadingFarms && !isLoadingCrops && (openFarms.length === 0 || (crops.length === 0 && !skipOnboarding));
 
@@ -219,13 +172,6 @@ export default function FarmingScreen() {
         incomesCount: 0,
     };
 
-    const hasIncome = totals.totalIncome > 0;
-    const hasExpense = totals.totalExpenses > 0;
-    const expenseOfIncomeRaw = hasIncome ? (totals.totalExpenses / totals.totalIncome) * 100 : hasExpense ? 100 : 0;
-    const expenseOfIncomeRounded = Math.round(expenseOfIncomeRaw);
-    const expenseFillPct = Math.min(100, Math.max(0, expenseOfIncomeRaw));
-    const isProfit = totals.netProfit >= 0;
-
     const handleRefreshAll = () => {
         void refetchFarms();
         void refetchCrops();
@@ -233,16 +179,6 @@ export default function FarmingScreen() {
         if (farms.length > 0 && activeFarmYear?.id) {
             void refetchDashboard();
         }
-    };
-
-    const openFarmPicker = () => {
-        setDraftFarmId(selectedFarmId);
-        setFarmModalVisible(true);
-    };
-
-    const applyFarmFilter = () => {
-        setSelectedFarmId(draftFarmId);
-        setFarmModalVisible(false);
     };
 
     const handleOnboardingPrimaryCta = () => {
@@ -288,7 +224,19 @@ export default function FarmingScreen() {
     return (
         <ScreenWrapper padded={false}>
             <View style={styles.header}>
-                <Text style={styles.title}>{t("farms.title")}</Text>
+                <View style={styles.headerLeft}>
+                    <View style={styles.headerIconBadge}>
+                        <KhetiHisabIcon size={26} />
+                    </View>
+                    <View style={styles.headerTitleCol}>
+                        <Text style={styles.title} numberOfLines={1}>
+                            {t("farms.title")}
+                        </Text>
+                        <Text style={styles.headerSubtitle} numberOfLines={1}>
+                            {t("khetiHub.headerSubtitle")}
+                        </Text>
+                    </View>
+                </View>
                 <FarmYearSwitcher />
             </View>
 
@@ -406,186 +354,11 @@ export default function FarmingScreen() {
                         </FadeInSlide>
                     ) : (
                         <>
-                            {/* Clean Farm Picker + 4 Individual Season Pill Tabs (Zero Scrollbar) */}
-                            <Pressable onPress={openFarmPicker} style={styles.farmPickerBar}>
-                                <View style={styles.farmPickerLeft}>
-                                    <View style={styles.farmIconTile}>
-                                        <LandPlot size={16} color={COLORS.primary} />
-                                    </View>
-                                    <Text style={styles.farmPrefixLabel}>{t("khetiHub.farmFilterLabel")}:</Text>
-                                    <Text style={styles.farmPickerText} numberOfLines={1}>
-                                        {selectedFarmLabel}
-                                    </Text>
-                                </View>
-                                <ChevronDown size={18} color={COLORS.textSecondary} />
-                            </Pressable>
-
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterScrollContent}>
-                                {SEASON_FILTERS.map((seasonKey) => {
-                                    const isActive = selectedSeason === seasonKey;
-                                    return (
-                                        <Pressable key={seasonKey} onPress={() => setSelectedSeason(seasonKey)} style={[styles.filterChip, isActive && styles.filterChipActive]}>
-                                            <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>{t(`crops.seasons.${seasonKey}`)}</Text>
-                                        </Pressable>
-                                    );
-                                })}
-                            </ScrollView>
-
-                            {/* Clean Elevated Year Ledger Card (Matches Reference Design) */}
-                            <FadeInSlide offsetY={10}>
-                                <View style={styles.ledgerCard}>
-                                    <View style={styles.ledgerHeaderRow}>
-                                        <View style={styles.ledgerHeaderTextCol}>
-                                            <Text style={styles.ledgerCardTitle}>{t("khetiHub.ledgerSummaryPill")}</Text>
-                                            <Text style={styles.ledgerCardSubtitle} numberOfLines={1}>
-                                                {activeFarmYear ? `${activeFarmYear.label} • ` : ""}
-                                                {selectedFarmLabel} • {activeSeasonLabel}
-                                            </Text>
-                                        </View>
-
-                                        <View style={[styles.statusBadge, isProfit ? styles.statusBadgeProfit : styles.statusBadgeLoss]}>
-                                            <Text style={[styles.statusBadgeText, isProfit ? styles.statusTextProfit : styles.statusTextLoss]}>
-                                                {isProfit ? t("khetiHub.inProfit") : t("khetiHub.expenseHigher")}
-                                            </Text>
-                                        </View>
-                                    </View>
-
-                                    <Text style={styles.netLabel}>{isProfit ? t("khetiHub.netBalance") : t("khetiHub.netDeficit")}</Text>
-                                    {isLoadingDashboard ? (
-                                        <ActivityIndicator size="small" color={COLORS.primary} style={styles.balanceLoader} />
-                                    ) : (
-                                        <Text style={[styles.netAmount, !isProfit && styles.netAmountLoss]} numberOfLines={1}>
-                                            {formatRupees(isProfit ? totals.netProfit : Math.abs(totals.netProfit))}
-                                        </Text>
-                                    )}
-
-                                    {/* Income & Expense Row with Solid Circle Icons */}
-                                    <View style={styles.incExpRow}>
-                                        <View style={styles.incExpItem}>
-                                            <View style={[styles.incExpCircle, { backgroundColor: COLORS.primary }]}>
-                                                <ArrowDownLeft size={14} color={COLORS.textOnPrimary} />
-                                            </View>
-                                            <View style={styles.incExpTextCol}>
-                                                <Text style={styles.incExpLabel}>{t("khetiHub.totalIncome")}</Text>
-                                                <Text style={styles.incExpAmount} numberOfLines={1}>
-                                                    {formatRupees(totals.totalIncome)}
-                                                </Text>
-                                                <Text style={styles.incExpSubText} numberOfLines={1}>
-                                                    {t("khetiHub.receivedHint", { amount: formatRupees(totals.totalReceivedIncome) })}
-                                                </Text>
-                                            </View>
-                                        </View>
-
-                                        <View style={styles.incExpItem}>
-                                            <View style={[styles.incExpCircle, { backgroundColor: COLORS.danger }]}>
-                                                <ArrowUpRight size={14} color={COLORS.textOnPrimary} />
-                                            </View>
-                                            <View style={styles.incExpTextCol}>
-                                                <Text style={styles.incExpLabel}>{t("khetiHub.totalExpense")}</Text>
-                                                <Text style={styles.incExpAmount} numberOfLines={1}>
-                                                    {formatRupees(totals.totalExpenses)}
-                                                </Text>
-                                                <Text style={styles.incExpSubText} numberOfLines={1}>
-                                                    {t("khetiHub.paidHint", { amount: formatRupees(totals.totalPaidExpenses) })}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    </View>
-
-                                    {/* Crisp Expense-of-Income Progress Bar */}
-                                    <View style={styles.progressSection}>
-                                        <View style={[styles.progressTrack, !hasIncome && !hasExpense && styles.progressTrackEmpty]}>
-                                            {hasIncome || hasExpense ? <View style={[styles.progressFill, { width: `${expenseFillPct}%` }]} /> : null}
-                                        </View>
-                                        <Text style={styles.progressCaption}>
-                                            {hasIncome ? t("khetiHub.expenseOfIncome", { pct: expenseOfIncomeRounded }) : hasExpense ? t("khetiHub.expenseOnlyHint") : t("khetiHub.noEntriesYet")}
-                                        </Text>
-                                    </View>
-
-                                    {/* Bottom Warm Cream Strip: Receivable / Payable */}
-                                    <View style={styles.bottomMetricsStrip}>
-                                        <View style={styles.bottomMetricCol}>
-                                            <Text style={styles.bottomMetricLabel} numberOfLines={1}>
-                                                {t("khetiHub.receivable")}
-                                            </Text>
-                                            <Text style={[styles.bottomMetricValue, { color: COLORS.success }]} numberOfLines={1}>
-                                                {formatRupees(totals.totalPendingReceive)}
-                                            </Text>
-                                        </View>
-
-                                        <View style={styles.bottomMetricDivider} />
-
-                                        <View style={styles.bottomMetricCol}>
-                                            <Text style={styles.bottomMetricLabel} numberOfLines={1}>
-                                                {t("khetiHub.payable")}
-                                            </Text>
-                                            <Text style={[styles.bottomMetricValue, { color: COLORS.accent }]} numberOfLines={1}>
-                                                {formatRupees(totals.totalPendingPay)}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                </View>
-                            </FadeInSlide>
-
-                            {/* 3 Tactile Quick Entry Action Buttons */}
-                            <View style={styles.quickEntryRow}>
-                                <ScalePressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_EXPENSE_FORM,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.flexOne}
-                                    contentStyle={styles.quickActionBtn}
-                                >
-                                    <View style={[styles.quickPlusCircle, { backgroundColor: COLORS.danger }]}>
-                                        <Plus size={14} color={COLORS.textOnPrimary} />
-                                    </View>
-                                    <Text style={styles.quickActionText} numberOfLines={1}>
-                                        {t("khetiHub.quickExpense").replace(/^\+\s*/, "")}
-                                    </Text>
-                                </ScalePressable>
-
-                                <ScalePressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_INCOME_FORM,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.flexOne}
-                                    contentStyle={styles.quickActionBtn}
-                                >
-                                    <View style={[styles.quickPlusCircle, { backgroundColor: COLORS.success }]}>
-                                        <Plus size={14} color={COLORS.textOnPrimary} />
-                                    </View>
-                                    <Text style={styles.quickActionText} numberOfLines={1}>
-                                        {t("khetiHub.quickIncome").replace(/^\+\s*/, "")}
-                                    </Text>
-                                </ScalePressable>
-
-                                <ScalePressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_LABOUR_FORM,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.flexOne}
-                                    contentStyle={styles.quickActionBtn}
-                                >
-                                    <View style={[styles.quickPlusCircle, { backgroundColor: COLORS.infoBlue }]}>
-                                        <Plus size={14} color={COLORS.textOnPrimary} />
-                                    </View>
-                                    <Text style={styles.quickActionText} numberOfLines={1}>
-                                        {t("khetiHub.quickLabour").replace(/^\+\s*/, "")}
-                                    </Text>
-                                </ScalePressable>
-                            </View>
-
                             {/* મારી ખેતી — 1-Row Pastel-Tinted Interactive Module Boxes */}
-                            <Text style={styles.sectionTitle}>{t("khetiHub.mastersTitle")}</Text>
+                            <View style={styles.sectionHeaderBlock}>
+                                <Text style={styles.sectionTitleFirst}>{t("khetiHub.mastersTitle")}</Text>
+                                <Text style={styles.sectionSubtitle}>{t("khetiHub.mastersSubtitle")}</Text>
+                            </View>
                             <View style={styles.mastersRow}>
                                 <ScalePressable onPress={() => router.push(ROUTES.FARMING_FARMS)} style={styles.flexOne} contentStyle={[styles.masterBox, styles.masterBoxFarm]}>
                                     <View style={styles.masterBoxTop}>
@@ -609,19 +382,7 @@ export default function FarmingScreen() {
                                     </View>
                                 </ScalePressable>
 
-                                <ScalePressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_CROPS,
-                                            params: {
-                                                ...(activeFarmFilter ? { defaultFarmId: activeFarmFilter } : {}),
-                                                ...(selectedSeason !== "ALL" ? { defaultSeasonType: selectedSeason } : {}),
-                                            },
-                                        })
-                                    }
-                                    style={styles.flexOne}
-                                    contentStyle={[styles.masterBox, styles.masterBoxCrop]}
-                                >
+                                <ScalePressable onPress={() => router.push(ROUTES.FARMING_CROPS)} style={styles.flexOne} contentStyle={[styles.masterBox, styles.masterBoxCrop]}>
                                     <View style={styles.masterBoxTop}>
                                         <View style={styles.masterBoxIcon}>
                                             <Sprout size={15} color={COLORS.mintGreen} />
@@ -666,18 +427,41 @@ export default function FarmingScreen() {
                                 </ScalePressable>
                             </View>
 
+                            {/* નવી એન્ટ્રી ઉમેરો — 3 Tactile Quick Entry Action Buttons */}
+                            <Text style={styles.sectionTitle}>{t("khetiHub.quickEntryTitle")}</Text>
+                            <View style={styles.quickEntryRow}>
+                                <ScalePressable onPress={() => router.push(ROUTES.FARMING_EXPENSE_FORM)} style={styles.flexOne} contentStyle={styles.quickActionBtn}>
+                                    <View style={[styles.quickPlusCircle, { backgroundColor: COLORS.danger }]}>
+                                        <Plus size={14} color={COLORS.textOnPrimary} />
+                                    </View>
+                                    <Text style={styles.quickActionText} numberOfLines={1}>
+                                        {t("khetiHub.quickExpense").replace(/^\+\s*/, "")}
+                                    </Text>
+                                </ScalePressable>
+
+                                <ScalePressable onPress={() => router.push(ROUTES.FARMING_INCOME_FORM)} style={styles.flexOne} contentStyle={styles.quickActionBtn}>
+                                    <View style={[styles.quickPlusCircle, { backgroundColor: COLORS.success }]}>
+                                        <Plus size={14} color={COLORS.textOnPrimary} />
+                                    </View>
+                                    <Text style={styles.quickActionText} numberOfLines={1}>
+                                        {t("khetiHub.quickIncome").replace(/^\+\s*/, "")}
+                                    </Text>
+                                </ScalePressable>
+
+                                <ScalePressable onPress={() => router.push(ROUTES.FARMING_LABOUR_FORM)} style={styles.flexOne} contentStyle={styles.quickActionBtn}>
+                                    <View style={[styles.quickPlusCircle, { backgroundColor: COLORS.infoBlue }]}>
+                                        <Plus size={14} color={COLORS.textOnPrimary} />
+                                    </View>
+                                    <Text style={styles.quickActionText} numberOfLines={1}>
+                                        {t("khetiHub.quickLabour").replace(/^\+\s*/, "")}
+                                    </Text>
+                                </ScalePressable>
+                            </View>
+
                             {/* ખાતા અને હિસાબ — Vertical Khatabook Menu with Crisp Icons & Pill Badges */}
                             <Text style={styles.sectionTitle}>{t("khetiHub.ledgersTitle")}</Text>
                             <View style={styles.menuCard}>
-                                <Pressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_EXPENSES,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.menuRow}
-                                >
+                                <Pressable onPress={() => router.push(ROUTES.FARMING_EXPENSES)} style={styles.menuRow}>
                                     <View style={[styles.menuIconWrap, { backgroundColor: COLORS.dangerTint }]}>
                                         <ArrowUpRight size={18} color={COLORS.danger} />
                                     </View>
@@ -695,15 +479,7 @@ export default function FarmingScreen() {
 
                                 <View style={styles.menuDivider} />
 
-                                <Pressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_INCOMES,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.menuRow}
-                                >
+                                <Pressable onPress={() => router.push(ROUTES.FARMING_INCOMES)} style={styles.menuRow}>
                                     <View style={[styles.menuIconWrap, { backgroundColor: COLORS.successTint }]}>
                                         <ArrowDownLeft size={18} color={COLORS.success} />
                                     </View>
@@ -721,15 +497,7 @@ export default function FarmingScreen() {
 
                                 <View style={styles.menuDivider} />
 
-                                <Pressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_LABOURS,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.menuRow}
-                                >
+                                <Pressable onPress={() => router.push(ROUTES.FARMING_LABOURS)} style={styles.menuRow}>
                                     <View style={[styles.menuIconWrap, { backgroundColor: COLORS.infoBlueTint }]}>
                                         <HardHat size={18} color={COLORS.infoBlue} />
                                     </View>
@@ -744,15 +512,7 @@ export default function FarmingScreen() {
 
                                 <View style={styles.menuDivider} />
 
-                                <Pressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_PENDING_DUES,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.menuRow}
-                                >
+                                <Pressable onPress={() => router.push(ROUTES.FARMING_PENDING_DUES)} style={styles.menuRow}>
                                     <View style={[styles.menuIconWrap, { backgroundColor: COLORS.warningTint }]}>
                                         <Clock size={18} color={COLORS.warning} />
                                     </View>
@@ -770,15 +530,7 @@ export default function FarmingScreen() {
 
                                 <View style={styles.menuDivider} />
 
-                                <Pressable
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: ROUTES.FARMING_SETTLEMENTS,
-                                            ...(activeFarmFilter ? { params: { defaultFarmId: activeFarmFilter } } : {}),
-                                        })
-                                    }
-                                    style={styles.menuRow}
-                                >
+                                <Pressable onPress={() => router.push(ROUTES.FARMING_SETTLEMENTS)} style={styles.menuRow}>
                                     <View style={[styles.menuIconWrap, { backgroundColor: COLORS.primaryTint }]}>
                                         <Handshake size={18} color={COLORS.primary} />
                                     </View>
@@ -793,13 +545,13 @@ export default function FarmingScreen() {
                             </View>
 
                             {/* ચાલુ પાક Preview Section */}
-                            {filteredPreviewCrops.length > 0 ? (
+                            {previewCrops.length > 0 ? (
                                 <View style={styles.cropsPreviewSection}>
                                     <View style={styles.sectionHeaderRow}>
                                         <View style={styles.sectionTitleWithPill}>
                                             <Text style={styles.sectionTitleNoTop}>{t("khetiHub.activeCropsTitle")}</Text>
                                             <View style={styles.countMiniPill}>
-                                                <Text style={styles.countMiniPillText}>{filteredPreviewCrops.length}</Text>
+                                                <Text style={styles.countMiniPillText}>{previewCrops.length}</Text>
                                             </View>
                                         </View>
                                         <Pressable onPress={() => router.push(ROUTES.FARMING_CROPS)} hitSlop={8}>
@@ -807,7 +559,7 @@ export default function FarmingScreen() {
                                         </Pressable>
                                     </View>
 
-                                    {filteredPreviewCrops.map((crop) => (
+                                    {previewCrops.map((crop) => (
                                         <CropCard
                                             key={crop.id}
                                             crop={crop}
@@ -826,66 +578,6 @@ export default function FarmingScreen() {
                     )}
                 </ScrollView>
             )}
-
-            {/* Farm Filter Bottom Sheet Modal with Radio Buttons, Badges & Apply Button */}
-            <Modal visible={farmModalVisible} transparent animationType="slide" onRequestClose={() => setFarmModalVisible(false)}>
-                <View style={styles.modalBackdrop}>
-                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setFarmModalVisible(false)} />
-                    <View style={styles.modalSheet}>
-                        <View style={styles.dragHandle} />
-                        <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{t("khetiHub.selectFarm")}</Text>
-                            <Pressable onPress={() => setFarmModalVisible(false)} hitSlop={8}>
-                                <X size={20} color={COLORS.textSecondary} />
-                            </Pressable>
-                        </View>
-
-                        <FlatList
-                            data={[
-                                {
-                                    id: "ALL",
-                                    name: t("khetiHub.allFarms"),
-                                    subtitle: allFarmsModalSubtitle,
-                                    landType: null as LAND_TYPE | null,
-                                },
-                                ...openFarms.map((f) => ({
-                                    id: f.id,
-                                    name: f.name,
-                                    subtitle: [`${f.areaValue} ${t(`farms.areaUnits.${f.areaUnit}`)}`, f.village].filter(Boolean).join(" • "),
-                                    landType: f.landType,
-                                })),
-                            ]}
-                            keyExtractor={(item) => item.id}
-                            renderItem={({ item }) => {
-                                const isSelected = draftFarmId === item.id;
-                                const badgeColors = item.landType ? LAND_BADGE_COLORS[item.landType] : null;
-                                return (
-                                    <Pressable onPress={() => setDraftFarmId(item.id)} style={[styles.modalOption, isSelected && styles.modalOptionSelected]}>
-                                        <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>{isSelected ? <View style={styles.radioInner} /> : null}</View>
-                                        <View style={styles.modalOptionTextCol}>
-                                            <Text style={[styles.modalOptionTitle, isSelected && styles.modalOptionTitleSelected]} numberOfLines={1}>
-                                                {item.name}
-                                            </Text>
-                                            <Text style={styles.modalOptionSub} numberOfLines={1}>
-                                                {item.subtitle}
-                                            </Text>
-                                        </View>
-                                        {badgeColors && item.landType ? (
-                                            <View style={[styles.landTypeBadge, { backgroundColor: badgeColors.bg }]}>
-                                                <Text style={[styles.landTypeBadgeText, { color: badgeColors.text }]}>{t(`farms.landTypes.${item.landType}`)}</Text>
-                                            </View>
-                                        ) : null}
-                                    </Pressable>
-                                );
-                            }}
-                        />
-
-                        <View style={styles.modalFooter}>
-                            <AppButton title={t("khetiHub.applyFilter")} onPress={applyFarmFilter} />
-                        </View>
-                    </View>
-                </View>
-            </Modal>
         </ScreenWrapper>
     );
 }
@@ -895,14 +587,42 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        gap: SPACING.sm,
         paddingHorizontal: SPACING.md,
-        paddingTop: SPACING.sm,
-        paddingBottom: SPACING.sm,
+        paddingTop: SPACING.sm + 2,
+        paddingBottom: SPACING.sm + 4,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
+    },
+    headerLeft: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACING.sm + 2,
+    },
+    headerIconBadge: {
+        width: 40,
+        height: 40,
+        borderRadius: RADIUS.md,
+        backgroundColor: COLORS.primaryTint,
+        borderWidth: 1,
+        borderColor: "#C5E4CE",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    headerTitleCol: {
+        flex: 1,
     },
     title: {
-        fontSize: FONT_SIZES.xl,
+        fontSize: FONT_SIZES.lg + 1,
         fontWeight: "800",
         color: COLORS.textPrimary,
+    },
+    headerSubtitle: {
+        fontSize: 11,
+        fontWeight: "600",
+        color: COLORS.textSecondary,
+        marginTop: 1,
     },
     center: {
         flex: 1,
@@ -910,6 +630,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     scrollContent: {
+        paddingTop: SPACING.md,
         paddingHorizontal: SPACING.md,
         paddingBottom: SPACING.xxl,
     },
@@ -1071,241 +792,9 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
-    farmPickerBar: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.md,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        paddingHorizontal: SPACING.sm + 2,
-        paddingVertical: 10,
-        marginBottom: SPACING.sm,
-    },
-    farmPickerLeft: {
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        marginRight: SPACING.sm,
-    },
-    farmIconTile: {
-        width: 28,
-        height: 28,
-        borderRadius: RADIUS.sm,
-        backgroundColor: COLORS.primaryTint,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    farmPrefixLabel: {
-        fontSize: FONT_SIZES.xs,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-    },
-    farmPickerText: {
-        flex: 1,
-        fontSize: FONT_SIZES.sm,
-        fontWeight: "700",
-        color: COLORS.textPrimary,
-    },
-    filterScroll: {
-        flexGrow: 0,
-        marginBottom: SPACING.md,
-    },
-    filterScrollContent: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.xs,
-    },
-    filterChip: {
-        paddingHorizontal: SPACING.md,
-        paddingVertical: 7,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.surface,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-    },
-    filterChipActive: {
-        backgroundColor: COLORS.primaryTint,
-        borderColor: COLORS.primary,
-    },
-    filterChipText: {
-        fontSize: FONT_SIZES.sm,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-    },
-    filterChipTextActive: {
-        color: COLORS.primary,
-        fontWeight: "700",
-    },
-    ledgerCard: {
-        backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
-        borderWidth: 1,
-        borderColor: "#E5DFD5",
-        paddingHorizontal: SPACING.md,
-        paddingVertical: SPACING.sm + 4,
-        shadowColor: "#1F2937",
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        elevation: 3,
-    },
-    ledgerHeaderRow: {
-        flexDirection: "row",
-        alignItems: "flex-start",
-        justifyContent: "space-between",
-        gap: SPACING.sm,
-        marginBottom: SPACING.xs + 2,
-    },
-    ledgerHeaderTextCol: {
-        flex: 1,
-    },
-    ledgerCardTitle: {
-        fontSize: FONT_SIZES.md,
-        fontWeight: "800",
-        color: COLORS.textPrimary,
-    },
-    ledgerCardSubtitle: {
-        fontSize: 11,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-        marginTop: 1,
-    },
-    statusBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 3,
-        borderRadius: RADIUS.pill,
-    },
-    statusBadgeProfit: {
-        backgroundColor: COLORS.successTint,
-    },
-    statusBadgeLoss: {
-        backgroundColor: COLORS.dangerTint,
-    },
-    statusBadgeText: {
-        fontSize: FONT_SIZES.xs,
-        fontWeight: "800",
-    },
-    statusTextProfit: {
-        color: COLORS.success,
-    },
-    statusTextLoss: {
-        color: COLORS.danger,
-    },
-    netLabel: {
-        fontSize: 11,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-    },
-    netAmount: {
-        fontSize: 25,
-        fontWeight: "800",
-        color: COLORS.primary,
-        marginTop: 1,
-        letterSpacing: -0.3,
-    },
-    netAmountLoss: {
-        color: COLORS.danger,
-    },
-    balanceLoader: {
-        alignSelf: "flex-start",
-        marginVertical: SPACING.xs + 2,
-    },
-    incExpRow: {
-        flexDirection: "row",
-        gap: SPACING.md,
-        marginTop: SPACING.sm + 2,
-    },
-    incExpItem: {
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.sm,
-    },
-    incExpCircle: {
-        width: 26,
-        height: 26,
-        borderRadius: RADIUS.pill,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    incExpTextCol: {
-        flex: 1,
-    },
-    incExpLabel: {
-        fontSize: 11,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-    },
-    incExpAmount: {
-        fontSize: FONT_SIZES.sm + 1,
-        fontWeight: "800",
-        color: COLORS.textPrimary,
-        marginTop: 1,
-    },
-    incExpSubText: {
-        fontSize: 10.5,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-        marginTop: 1,
-    },
-    progressSection: {
-        marginTop: SPACING.sm + 2,
-    },
-    progressTrack: {
-        height: 5,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.successTint,
-        overflow: "hidden",
-    },
-    progressTrackEmpty: {
-        backgroundColor: COLORS.surfaceMuted,
-    },
-    progressFill: {
-        height: "100%",
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.danger,
-    },
-    progressCaption: {
-        fontSize: 11,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-        marginTop: 4,
-    },
-    bottomMetricsStrip: {
-        flexDirection: "row",
-        alignItems: "center",
-        backgroundColor: COLORS.background,
-        borderRadius: RADIUS.md,
-        paddingVertical: SPACING.sm,
-        paddingHorizontal: SPACING.sm,
-        marginTop: SPACING.sm + 2,
-    },
-    bottomMetricCol: {
-        flex: 1,
-        paddingHorizontal: SPACING.sm,
-    },
-    bottomMetricDivider: {
-        width: 1,
-        height: 28,
-        backgroundColor: COLORS.border,
-    },
-    bottomMetricLabel: {
-        fontSize: 11,
-        fontWeight: "600",
-        color: COLORS.textSecondary,
-    },
-    bottomMetricValue: {
-        fontSize: FONT_SIZES.sm,
-        fontWeight: "800",
-        marginTop: 2,
-    },
     quickEntryRow: {
         flexDirection: "row",
         gap: SPACING.sm,
-        marginTop: SPACING.md,
     },
     flexOne: {
         flex: 1,
@@ -1345,6 +834,21 @@ const styles = StyleSheet.create({
         color: COLORS.textPrimary,
         marginTop: SPACING.lg,
         marginBottom: SPACING.sm,
+    },
+    sectionHeaderBlock: {
+        marginTop: SPACING.xs,
+        marginBottom: SPACING.sm,
+        gap: 2,
+    },
+    sectionTitleFirst: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: "800",
+        color: COLORS.textPrimary,
+    },
+    sectionSubtitle: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: "500",
+        color: COLORS.textSecondary,
     },
     sectionTitleNoTop: {
         fontSize: FONT_SIZES.md,
@@ -1513,97 +1017,5 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.sm,
         fontWeight: "700",
         color: COLORS.primary,
-    },
-    modalBackdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "flex-end",
-    },
-    modalSheet: {
-        backgroundColor: COLORS.surface,
-        borderTopLeftRadius: RADIUS.xl,
-        borderTopRightRadius: RADIUS.xl,
-        maxHeight: "72%",
-        paddingTop: SPACING.sm,
-    },
-    dragHandle: {
-        width: 40,
-        height: 4,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.border,
-        alignSelf: "center",
-        marginBottom: SPACING.sm,
-    },
-    modalHeader: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingHorizontal: SPACING.md,
-        paddingBottom: SPACING.sm,
-    },
-    modalTitle: {
-        fontSize: FONT_SIZES.lg,
-        fontWeight: "800",
-        color: COLORS.textPrimary,
-    },
-    modalOption: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING.sm,
-        paddingHorizontal: SPACING.md,
-        paddingVertical: 13,
-        borderBottomWidth: 1,
-        borderBottomColor: COLORS.surfaceMuted,
-    },
-    modalOptionSelected: {
-        backgroundColor: "#F6FBF7",
-    },
-    radioOuter: {
-        width: 20,
-        height: 20,
-        borderRadius: RADIUS.pill,
-        borderWidth: 2,
-        borderColor: COLORS.textMuted,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    radioOuterSelected: {
-        borderColor: COLORS.primary,
-    },
-    radioInner: {
-        width: 10,
-        height: 10,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.primary,
-    },
-    modalOptionTextCol: {
-        flex: 1,
-    },
-    modalOptionTitle: {
-        fontSize: FONT_SIZES.md,
-        fontWeight: "700",
-        color: COLORS.textPrimary,
-    },
-    modalOptionTitleSelected: {
-        color: COLORS.primary,
-    },
-    modalOptionSub: {
-        fontSize: FONT_SIZES.xs,
-        color: COLORS.textSecondary,
-        marginTop: 2,
-    },
-    landTypeBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: RADIUS.pill,
-    },
-    landTypeBadgeText: {
-        fontSize: 11,
-        fontWeight: "700",
-    },
-    modalFooter: {
-        padding: SPACING.md,
-        borderTopWidth: 1,
-        borderTopColor: COLORS.surfaceMuted,
     },
 });

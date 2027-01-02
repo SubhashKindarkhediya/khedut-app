@@ -11,21 +11,22 @@ interface IFormStickyFooterProps {
     disabled?: boolean;
     saveTitle?: string;
     cancelTitle?: string;
+    primaryColor?: string;
 }
 
-export const FormStickyFooter = ({ isEditMode = false, onSave, onCancel, loading = false, disabled = false, saveTitle, cancelTitle }: IFormStickyFooterProps) => {
+export const FormStickyFooter = ({ isEditMode = false, onSave, onCancel, loading = false, disabled = false, saveTitle, cancelTitle, primaryColor }: IFormStickyFooterProps) => {
     const { t } = useTranslation();
 
     if (isEditMode && onCancel) {
         return (
             <View style={styles.editRow}>
-                <AppButton title={cancelTitle || t("common.cancel")} variant="outline" onPress={onCancel} disabled={loading} style={styles.cancelCol} />
-                <AppButton title={saveTitle || t("common.save")} onPress={onSave} loading={loading} disabled={disabled} style={styles.saveCol} />
+                <AppButton title={cancelTitle || t("common.cancel")} variant="outline" onPress={onCancel} disabled={loading} primaryColor={primaryColor} style={styles.cancelCol} />
+                <AppButton title={saveTitle || t("common.save")} onPress={onSave} loading={loading} disabled={disabled} primaryColor={primaryColor} style={styles.saveCol} />
             </View>
         );
     }
 
-    return <AppButton title={saveTitle || t("common.save")} onPress={onSave} loading={loading} disabled={disabled} />;
+    return <AppButton title={saveTitle || t("common.save")} onPress={onSave} loading={loading} disabled={disabled} primaryColor={primaryColor} />;
 };
 
 const styles = StyleSheet.create({

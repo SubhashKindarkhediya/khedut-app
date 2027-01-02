@@ -5,15 +5,14 @@ import { Camera, Image as ImageIcon, MapPin, Trash2, User, X } from "lucide-reac
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppButton, AppInput, AppToastBanner } from "@/components/ui";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppButton, AppInput, BottomSheetModal } from "@/components/ui";
 import { resolveServerFileUrl } from "@/configs/env";
 import { COLORS, FONT_SIZES, RADIUS, SPACING } from "@/constants";
 import { authService, locationService, uploadService } from "@/services";
 import { showErrorToast, showSuccessToast, useAppStore, useAuthStore } from "@/store";
 import type { IPincodeOffice } from "@/types";
-import { extractApiErrorMessage, useKeyboardVisible } from "@/utils";
+import { extractApiErrorMessage } from "@/utils";
 import { profileEditSchema, type TProfileEditFormValues } from "@/validations";
 
 interface IEditProfileModalProps {
@@ -23,8 +22,6 @@ interface IEditProfileModalProps {
 
 export const EditProfileModal = ({ visible, onClose }: IEditProfileModalProps) => {
     const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
-    const isKeyboardOpen = useKeyboardVisible(visible);
     const queryClient = useQueryClient();
     const user = useAuthStore((state) => state.user);
     const updateUser = useAuthStore((state) => state.updateUser);
@@ -193,216 +190,182 @@ export const EditProfileModal = ({ visible, onClose }: IEditProfileModalProps) =
     const resolvedPhotoUrl = resolveServerFileUrl(profileImagePath);
 
     return (
-        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
-                <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-                <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
-                    {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
-                    <View style={styles.header}>
-                        <Text style={styles.title}>{t("profile.editTitle")}</Text>
-                        <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
-                            <X size={18} color={COLORS.textSecondary} />
-                        </Pressable>
+        <BottomSheetModal visible={visible} onClose={onClose} showToastBanner contentStyle={styles.sheetOverride}>
+            <View style={styles.header}>
+                <Text style={styles.title}>{t("profile.editTitle")}</Text>
+                <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
+                    <X size={18} color={COLORS.textSecondary} />
+                </Pressable>
+            </View>
+
+            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                {/* Profile Photo Section */}
+                <View style={styles.photoSection}>
+                    <View style={styles.avatarPreview}>
+                        {resolvedPhotoUrl ? <Image source={{ uri: resolvedPhotoUrl }} style={styles.avatarImg} resizeMode="cover" /> : <User size={30} color={COLORS.primary} />}
                     </View>
 
-                    <ScrollView
-                        style={[styles.scrollArea, isKeyboardOpen && styles.scrollAreaFull]}
-                        contentContainerStyle={styles.scrollContent}
-                        keyboardShouldPersistTaps="handled"
-                        showsVerticalScrollIndicator={false}
-                    >
-                        {/* Profile Photo Section */}
-                        <View style={styles.photoSection}>
-                            <View style={styles.avatarPreview}>
-                                {resolvedPhotoUrl ? <Image source={{ uri: resolvedPhotoUrl }} style={styles.avatarImg} resizeMode="cover" /> : <User size={30} color={COLORS.primary} />}
-                            </View>
-
-                            <View style={styles.photoActionsCol}>
-                                <Text style={styles.photoLabel}>{t("profile.photoLabel")}</Text>
-                                {isUploadingPhoto ? (
-                                    <View style={styles.uploadingRow}>
-                                        <ActivityIndicator size="small" color={COLORS.primary} />
-                                        <Text style={styles.uploadingText}>{t("profile.uploadingPhoto")}</Text>
-                                    </View>
-                                ) : (
-                                    <View style={styles.photoBtnsRow}>
-                                        <Pressable onPress={() => void handlePickPhoto("camera")} style={styles.photoPill}>
-                                            <Camera size={14} color={COLORS.primary} />
-                                            <Text style={styles.photoPillText}>{t("profile.cameraBtn")}</Text>
-                                        </Pressable>
-                                        <Pressable onPress={() => void handlePickPhoto("gallery")} style={styles.photoPill}>
-                                            <ImageIcon size={14} color={COLORS.primary} />
-                                            <Text style={styles.photoPillText}>{t("profile.galleryBtn")}</Text>
-                                        </Pressable>
-                                        {profileImagePath ? (
-                                            <Pressable
-                                                onPress={() => {
-                                                    Alert.alert(t("profile.removePhoto"), t("profile.removePhotoConfirm"), [
-                                                        { text: t("common.no"), style: "cancel" },
-                                                        { text: t("common.yes"), style: "destructive", onPress: () => setProfileImagePath(null) },
-                                                    ]);
-                                                }}
-                                                style={styles.removePill}
-                                            >
-                                                <Trash2 size={14} color={COLORS.danger} />
-                                                <Text style={styles.removePillText}>{t("profile.removePhoto")}</Text>
-                                            </Pressable>
-                                        ) : null}
-                                    </View>
-                                )}
-                            </View>
-                        </View>
-
-                        <Controller
-                            control={control}
-                            name="name"
-                            render={({ field: { onChange, onBlur, value } }) => (
-                                <AppInput
-                                    label={t("profileSetup.nameLabel")}
-                                    placeholder={t("profileSetup.namePlaceholder")}
-                                    value={value}
-                                    onBlur={onBlur}
-                                    onChangeText={onChange}
-                                    error={errors.name?.message ? t(errors.name.message) : undefined}
-                                />
-                            )}
-                        />
-
-                        <Controller
-                            control={control}
-                            name="pincode"
-                            render={({ field: { onChange, onBlur, value } }) => (
-                                <AppInput
-                                    label={t("profileSetup.pincodeLabel")}
-                                    placeholder={t("profileSetup.pincodePlaceholder")}
-                                    keyboardType="number-pad"
-                                    maxLength={6}
-                                    value={value}
-                                    onBlur={onBlur}
-                                    onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ""))}
-                                    error={errors.pincode?.message ? t(errors.pincode.message) : undefined}
-                                />
-                            )}
-                        />
-
-                        {pincodeStatus === "loading" ? (
-                            <View style={styles.pincodeFeedback}>
+                    <View style={styles.photoActionsCol}>
+                        <Text style={styles.photoLabel}>{t("profile.photoLabel")}</Text>
+                        {isUploadingPhoto ? (
+                            <View style={styles.uploadingRow}>
                                 <ActivityIndicator size="small" color={COLORS.primary} />
-                                <Text style={styles.pincodeText}>{t("common.loading")}</Text>
+                                <Text style={styles.uploadingText}>{t("profile.uploadingPhoto")}</Text>
                             </View>
-                        ) : null}
-
-                        {pincodeStatus === "found" ? (
-                            <View style={styles.pincodeFeedback}>
-                                <MapPin size={16} color={COLORS.success} />
-                                <Text style={[styles.pincodeText, styles.pincodeSuccess]}>{t("profileSetup.pincodeLookupSuccess")}</Text>
+                        ) : (
+                            <View style={styles.photoBtnsRow}>
+                                <Pressable onPress={() => void handlePickPhoto("camera")} style={styles.photoPill}>
+                                    <Camera size={14} color={COLORS.primary} />
+                                    <Text style={styles.photoPillText}>{t("profile.cameraBtn")}</Text>
+                                </Pressable>
+                                <Pressable onPress={() => void handlePickPhoto("gallery")} style={styles.photoPill}>
+                                    <ImageIcon size={14} color={COLORS.primary} />
+                                    <Text style={styles.photoPillText}>{t("profile.galleryBtn")}</Text>
+                                </Pressable>
+                                {profileImagePath ? (
+                                    <Pressable
+                                        onPress={() => {
+                                            Alert.alert(t("profile.removePhoto"), t("profile.removePhotoConfirm"), [
+                                                { text: t("common.no"), style: "cancel" },
+                                                { text: t("common.yes"), style: "destructive", onPress: () => setProfileImagePath(null) },
+                                            ]);
+                                        }}
+                                        style={styles.removePill}
+                                    >
+                                        <Trash2 size={14} color={COLORS.danger} />
+                                        <Text style={styles.removePillText}>{t("profile.removePhoto")}</Text>
+                                    </Pressable>
+                                ) : null}
                             </View>
-                        ) : null}
-
-                        {pincodeStatus === "error" ? <Text style={styles.pincodeError}>{t("profileSetup.pincodeLookupFailed")}</Text> : null}
-
-                        {villageSuggestions.length > 0 ? (
-                            <View style={styles.villagesContainer}>
-                                <Text style={styles.villagesLabel}>{t("profileSetup.villagesFoundCount", { count: villageSuggestions.length })}</Text>
-                                <View style={styles.chipsRow}>
-                                    {villageSuggestions.map((office) => {
-                                        const isSelected = selectedVillage?.trim().toLowerCase() === office.name.trim().toLowerCase();
-                                        return (
-                                            <Pressable
-                                                key={`${office.name}-${office.type || "office"}`}
-                                                onPress={() => setValue("village", office.name)}
-                                                style={[styles.chip, isSelected && styles.chipSelected]}
-                                            >
-                                                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{office.name}</Text>
-                                            </Pressable>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        ) : null}
-
-                        <Controller
-                            control={control}
-                            name="village"
-                            render={({ field: { onChange, onBlur, value } }) => (
-                                <AppInput label={t("profileSetup.villageLabel")} placeholder={t("profileSetup.villagePlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} />
-                            )}
-                        />
-
-                        <View style={styles.twoCols}>
-                            <View style={styles.col}>
-                                <Controller
-                                    control={control}
-                                    name="taluka"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <AppInput label={t("profileSetup.talukaLabel")} placeholder={t("profileSetup.talukaPlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} />
-                                    )}
-                                />
-                            </View>
-                            <View style={styles.col}>
-                                <Controller
-                                    control={control}
-                                    name="district"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <AppInput label={t("profileSetup.districtLabel")} placeholder={t("profileSetup.districtPlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} />
-                                    )}
-                                />
-                            </View>
-                        </View>
-
-                        <Controller
-                            control={control}
-                            name="state"
-                            render={({ field: { onChange, onBlur, value } }) => (
-                                <AppInput
-                                    label={t("profileSetup.stateLabel")}
-                                    placeholder={t("profileSetup.statePlaceholder")}
-                                    value={value}
-                                    onBlur={onBlur}
-                                    onChangeText={onChange}
-                                    containerStyle={styles.lastField}
-                                />
-                            )}
-                        />
-                    </ScrollView>
-
-                    <View style={styles.footer}>
-                        <AppButton title={t("common.cancel")} variant="outline" onPress={onClose} style={styles.footerBtn} />
-                        <AppButton title={t("common.save")} onPress={handleSubmit((values) => saveMutation.mutate(values))} loading={saveMutation.isPending} style={styles.footerBtn} />
+                        )}
                     </View>
                 </View>
-                <AppToastBanner />
-            </KeyboardAvoidingView>
-        </Modal>
+
+                <Controller
+                    control={control}
+                    name="name"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                        <AppInput
+                            label={t("profileSetup.nameLabel")}
+                            placeholder={t("profileSetup.namePlaceholder")}
+                            value={value}
+                            onBlur={onBlur}
+                            onChangeText={onChange}
+                            error={errors.name?.message ? t(errors.name.message) : undefined}
+                        />
+                    )}
+                />
+
+                <Controller
+                    control={control}
+                    name="pincode"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                        <AppInput
+                            label={t("profileSetup.pincodeLabel")}
+                            placeholder={t("profileSetup.pincodePlaceholder")}
+                            keyboardType="number-pad"
+                            maxLength={6}
+                            value={value}
+                            onBlur={onBlur}
+                            onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ""))}
+                            error={errors.pincode?.message ? t(errors.pincode.message) : undefined}
+                        />
+                    )}
+                />
+
+                {pincodeStatus === "loading" ? (
+                    <View style={styles.pincodeFeedback}>
+                        <ActivityIndicator size="small" color={COLORS.primary} />
+                        <Text style={styles.pincodeText}>{t("common.loading")}</Text>
+                    </View>
+                ) : null}
+
+                {pincodeStatus === "found" ? (
+                    <View style={styles.pincodeFeedback}>
+                        <MapPin size={16} color={COLORS.success} />
+                        <Text style={[styles.pincodeText, styles.pincodeSuccess]}>{t("profileSetup.pincodeLookupSuccess")}</Text>
+                    </View>
+                ) : null}
+
+                {pincodeStatus === "error" ? <Text style={styles.pincodeError}>{t("profileSetup.pincodeLookupFailed")}</Text> : null}
+
+                {villageSuggestions.length > 0 ? (
+                    <View style={styles.villagesContainer}>
+                        <Text style={styles.villagesLabel}>{t("profileSetup.villagesFoundCount", { count: villageSuggestions.length })}</Text>
+                        <View style={styles.chipsRow}>
+                            {villageSuggestions.map((office) => {
+                                const isSelected = selectedVillage?.trim().toLowerCase() === office.name.trim().toLowerCase();
+                                return (
+                                    <Pressable
+                                        key={`${office.name}-${office.type || "office"}`}
+                                        onPress={() => setValue("village", office.name)}
+                                        style={[styles.chip, isSelected && styles.chipSelected]}
+                                    >
+                                        <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{office.name}</Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
+                    </View>
+                ) : null}
+
+                <Controller
+                    control={control}
+                    name="village"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                        <AppInput label={t("profileSetup.villageLabel")} placeholder={t("profileSetup.villagePlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} />
+                    )}
+                />
+
+                <View style={styles.twoCols}>
+                    <View style={styles.col}>
+                        <Controller
+                            control={control}
+                            name="taluka"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <AppInput label={t("profileSetup.talukaLabel")} placeholder={t("profileSetup.talukaPlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} />
+                            )}
+                        />
+                    </View>
+                    <View style={styles.col}>
+                        <Controller
+                            control={control}
+                            name="district"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <AppInput label={t("profileSetup.districtLabel")} placeholder={t("profileSetup.districtPlaceholder")} value={value} onBlur={onBlur} onChangeText={onChange} />
+                            )}
+                        />
+                    </View>
+                </View>
+
+                <Controller
+                    control={control}
+                    name="state"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                        <AppInput
+                            label={t("profileSetup.stateLabel")}
+                            placeholder={t("profileSetup.statePlaceholder")}
+                            value={value}
+                            onBlur={onBlur}
+                            onChangeText={onChange}
+                            containerStyle={styles.lastField}
+                        />
+                    )}
+                />
+            </ScrollView>
+
+            <View style={styles.footer}>
+                <AppButton title={t("common.cancel")} variant="outline" onPress={onClose} style={styles.footerBtn} />
+                <AppButton title={t("common.save")} onPress={handleSubmit((values) => saveMutation.mutate(values))} loading={saveMutation.isPending} style={styles.footerBtn} />
+            </View>
+        </BottomSheetModal>
     );
 };
 
 const styles = StyleSheet.create({
-    backdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "flex-end",
-    },
-    sheet: {
-        backgroundColor: COLORS.surface,
-        borderTopLeftRadius: RADIUS.xl,
-        borderTopRightRadius: RADIUS.xl,
+    sheetOverride: {
+        paddingHorizontal: 0,
         paddingTop: SPACING.sm,
-        maxHeight: "90%",
-    },
-    sheetFullScreen: {
-        flex: 1,
-        maxHeight: "100%",
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-    },
-    dragHandle: {
-        width: 40,
-        height: 4,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.border,
-        alignSelf: "center",
-        marginBottom: SPACING.sm,
     },
     header: {
         flexDirection: "row",
@@ -428,9 +391,6 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flexShrink: 1,
-    },
-    scrollAreaFull: {
-        flex: 1,
     },
     scrollContent: {
         padding: SPACING.lg,
@@ -581,7 +541,7 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         gap: SPACING.sm,
         paddingHorizontal: SPACING.lg,
-        paddingVertical: SPACING.md,
+        paddingVertical: SPACING.sm + 2,
         borderTopWidth: 1,
         borderTopColor: COLORS.surfaceMuted,
         backgroundColor: COLORS.surface,

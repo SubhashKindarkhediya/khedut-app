@@ -12,11 +12,13 @@ interface IAppButtonProps {
     loading?: boolean;
     disabled?: boolean;
     icon?: ReactNode;
+    primaryColor?: string;
     style?: ViewStyle;
 }
 
-export const AppButton = ({ title, onPress, variant = "primary", loading = false, disabled = false, icon, style }: IAppButtonProps) => {
+export const AppButton = ({ title, onPress, variant = "primary", loading = false, disabled = false, icon, primaryColor, style }: IAppButtonProps) => {
     const isDisabled = disabled || loading;
+    const activePrimary = primaryColor || COLORS.primary;
 
     return (
         <ScalePressable
@@ -26,19 +28,21 @@ export const AppButton = ({ title, onPress, variant = "primary", loading = false
             style={style}
             contentStyle={[
                 styles.base,
-                variant === "primary" && styles.primary,
+                variant === "primary" && [styles.primary, primaryColor ? { backgroundColor: activePrimary } : undefined],
                 variant === "secondary" && styles.secondary,
-                variant === "outline" && styles.outline,
+                variant === "outline" && [styles.outline, primaryColor ? { borderColor: activePrimary } : undefined],
                 variant === "danger" && styles.danger,
                 isDisabled && styles.disabled,
             ]}
         >
             {loading ? (
-                <ActivityIndicator size="small" color={variant === "outline" ? COLORS.primary : COLORS.textOnPrimary} />
+                <ActivityIndicator size="small" color={variant === "outline" ? activePrimary : COLORS.textOnPrimary} />
             ) : (
                 <>
                     {icon}
-                    <Text style={[styles.text, variant === "outline" && styles.outlineText, variant === "secondary" && styles.secondaryText]}>{title}</Text>
+                    <Text style={[styles.text, variant === "outline" && [styles.outlineText, primaryColor ? { color: activePrimary } : undefined], variant === "secondary" && styles.secondaryText]}>
+                        {title}
+                    </Text>
                 </>
             )}
         </ScalePressable>

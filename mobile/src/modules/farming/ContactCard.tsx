@@ -16,6 +16,7 @@ const CONTACT_BADGE_STYLE_MAP: Record<CONTACT_TYPE, { bg: string; text: string }
     [CONTACT_TYPE.TENANT]: { bg: COLORS.infoBlueTint, text: COLORS.infoBlue },
     [CONTACT_TYPE.SHOP]: { bg: COLORS.infoBlueTint, text: COLORS.infoBlue },
     [CONTACT_TYPE.BUYER]: { bg: COLORS.mintGreenTint, text: COLORS.mintGreen },
+    [CONTACT_TYPE.DRIVER]: { bg: COLORS.infoBlueTint, text: COLORS.infoBlue },
     [CONTACT_TYPE.WORKER]: { bg: COLORS.peachTint, text: COLORS.peach },
     [CONTACT_TYPE.OTHER]: { bg: COLORS.surfaceMuted, text: COLORS.textSecondary },
 };

@@ -180,3 +180,66 @@ export const REPORT_ERROR_MESSAGES = {
     INVALID_CROP: "Selected crop not found or does not belong to you",
     INVALID_CONTACT: "Selected contact not found or does not belong to you",
 } as const;
+
+export const EQUIPMENT_ERROR_MESSAGES = {
+    NOT_FOUND: "Equipment not found",
+    ALREADY_EXISTS: "An equipment with this name already exists",
+    FORBIDDEN: "You do not have permission to access this equipment",
+    HAS_LINKED_RECORDS: "Cannot delete equipment because driver, partner, or rate records exist. Deactivate it instead.",
+} as const;
+
+export const USER_EQUIPMENT_META_ERROR_MESSAGES = {
+    NOT_FOUND: "Equipment meta record not found",
+    FORBIDDEN: "You do not have permission to access this equipment meta record",
+    INVALID_EQUIPMENT: "Selected equipment not found or does not belong to you",
+    INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
+    INVALID_CONTACT: "Selected contact not found or does not belong to you",
+    CONTACT_REQUIRED: "Driver or partner contact details are required",
+    RATE_CARD_REQUIRED: "Billing unit and default rate are required for rate card",
+    DUPLICATE_ACTIVE: "An active record already exists for this equipment",
+    SHARE_TOTAL_EXCEEDS_100: "Total partner shares on an equipment cannot exceed 100%",
+} as const;
+
+export const EQUIPMENT_RENTAL_ERROR_MESSAGES = {
+    NOT_FOUND: "Equipment rental entry not found",
+    FORBIDDEN: "You do not have permission to access this equipment rental entry",
+    INVALID_EQUIPMENT: "Selected equipment not found or does not belong to you",
+    INVALID_ATTACHED_EQUIPMENT: "Selected attached equipment not found or does not belong to you",
+    SAME_ATTACHED_EQUIPMENT: "Attached equipment cannot be the same as the primary equipment",
+    INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
+    INVALID_PARTY_CONTACT: "Selected party contact not found or does not belong to you",
+    INVALID_DRIVER_CONTACT: "Selected driver contact not found or does not belong to you",
+    PARTY_REQUIRED: "Party contact details are required for equipment rental",
+    TOTAL_AMOUNT_REQUIRED: "Either totalAmount or (qty/duration and rate) must be provided",
+    RECEIVED_EXCEEDS_TOTAL: "Received amount cannot exceed total rental amount",
+    TOTAL_BELOW_RECEIVED: "Total amount cannot be reduced below the already received amount",
+    SHARE_OVERRIDES_MUST_TOTAL_100: "Partner share overrides on a rental entry must total 100%",
+} as const;
+
+export const EQUIPMENT_EXPENSE_ERROR_MESSAGES = {
+    NOT_FOUND: "Equipment expense entry not found",
+    FORBIDDEN: "You do not have permission to access this equipment expense entry",
+    INVALID_EQUIPMENT: "Selected equipment not found or does not belong to you",
+    INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
+    INVALID_CONTACT: "Selected vendor/driver contact not found or does not belong to you",
+    DRIVER_REQUIRED_FOR_SALARY: "Driver contact is required for driver salary expense",
+    TOTAL_AMOUNT_REQUIRED: "Either totalAmount or (qty and rate) must be provided",
+    PAID_EXCEEDS_TOTAL: "Paid amount cannot exceed total expense amount",
+    TOTAL_BELOW_PAID: "Total amount cannot be reduced below the already paid amount",
+    CONTACT_REQUIRED_FOR_CREDIT: "Contact is required when equipment expense is unpaid or partially paid",
+} as const;
+
+export const EQUIPMENT_REPORT_ERROR_MESSAGES = {
+    INVALID_FARM_YEAR: "Selected farm year not found or does not belong to you",
+    INVALID_EQUIPMENT: "Selected equipment not found or does not belong to you",
+    INVALID_CONTACT: "Selected contact not found or does not belong to you",
+} as const;
+
+export const MANDI_ERROR_MESSAGES = {
+    YARD_NOT_FOUND: "Mandi yard not found",
+    COMMODITY_NOT_FOUND: "Commodity not found",
+    API_KEY_MISSING: "DATA_GOV_IN_API_KEY is not configured on the server",
+    SYNC_ALREADY_RUNNING: "A mandi price sync job is already running",
+    SYNC_FAILED: "Failed to sync mandi price records from external provider",
+    INVALID_DATE_RANGE: "fromDate cannot be later than toDate",
+} as const;

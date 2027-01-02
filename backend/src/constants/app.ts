@@ -73,6 +73,7 @@ export enum CONTACT_TYPE {
     TENANT = "TENANT",
     SHOP = "SHOP",
     BUYER = "BUYER",
+    DRIVER = "DRIVER",
     WORKER = "WORKER",
     OTHER = "OTHER",
 }
@@ -147,8 +148,12 @@ export enum AUDIT_ENTITY_TYPE {
     FARM_YEAR = "FARM_YEAR",
     CONTACT = "CONTACT",
     FARM = "FARM",
+    EQUIPMENT = "EQUIPMENT",
+    EQUIPMENT_RENTAL = "EQUIPMENT_RENTAL",
+    EQUIPMENT_EXPENSE = "EQUIPMENT_EXPENSE",
     CROP = "CROP",
     USER_FARM_META = "USER_FARM_META",
+    USER_EQUIPMENT_META = "USER_EQUIPMENT_META",
     EXPENSE = "EXPENSE",
     INCOME = "INCOME",
     PAYMENT = "PAYMENT",
@@ -244,6 +249,9 @@ export enum PAYMENT_TARGET_TYPE {
     INCOME = "INCOME",
     LABOUR_ENTRY = "LABOUR_ENTRY",
     LEASE_INSTALLMENT = "LEASE_INSTALLMENT",
+    EQUIPMENT_RENTAL = "EQUIPMENT_RENTAL",
+    EQUIPMENT_EXPENSE = "EQUIPMENT_EXPENSE",
+    EQUIPMENT_DRIVER = "EQUIPMENT_DRIVER",
 }
 
 export enum PAYMENT_MODE {
@@ -272,6 +280,99 @@ export enum WAGE_TYPE {
     CONTRACT = "CONTRACT",
     MONTHLY = "MONTHLY",
 }
+
+export enum EQUIPMENT_CATEGORY {
+    TRACTOR = "TRACTOR",
+    ROTAVATOR = "ROTAVATOR",
+    THRESHER = "THRESHER",
+    HARVESTER = "HARVESTER",
+    TROLLEY = "TROLLEY",
+    CULTIVATOR = "CULTIVATOR",
+    SEED_DRILL = "SEED_DRILL",
+    BULLOCK = "BULLOCK",
+    OTHER = "OTHER",
+}
+
+export enum RENTAL_BILLING_UNIT {
+    HOUR = "HOUR",
+    VIGHA = "VIGHA",
+    ACRE = "ACRE",
+    DAY = "DAY",
+    TRIP = "TRIP",
+    PIECE = "PIECE",
+    FIXED = "FIXED",
+}
+
+export enum DRIVER_FEE_TYPE {
+    NONE = "NONE",
+    PERCENT = "PERCENT",
+    FIXED_PER_UNIT = "FIXED_PER_UNIT",
+    FIXED_PER_TRIP = "FIXED_PER_TRIP",
+    MONTHLY_SALARY = "MONTHLY_SALARY",
+    DAILY_WAGE = "DAILY_WAGE",
+}
+
+export enum EQUIPMENT_META_TYPE {
+    DRIVER = "DRIVER",
+    PARTNER = "PARTNER",
+    RATE_CARD = "RATE_CARD",
+}
+
+export enum EQUIPMENT_EXPENSE_CATEGORY {
+    DIESEL = "DIESEL",
+    REPAIR = "REPAIR",
+    SERVICE = "SERVICE",
+    PARTS = "PARTS",
+    TYRE = "TYRE",
+    INSURANCE = "INSURANCE",
+    DRIVER_SALARY = "DRIVER_SALARY",
+    OTHER = "OTHER",
+}
+
+export enum RENTAL_DRIVER_FEE_TYPE {
+    NONE = "NONE",
+    PERCENT = "PERCENT",
+    FIXED_PER_UNIT = "FIXED_PER_UNIT",
+    FIXED_PER_TRIP = "FIXED_PER_TRIP",
+}
+
+export enum MANDI_PRICE_UNIT {
+    MAN = "MAN",
+    QUINTAL = "QUINTAL",
+}
+
+export enum MANDI_SYNC_STATUS {
+    RUNNING = "RUNNING",
+    SUCCESS = "SUCCESS",
+    PARTIAL = "PARTIAL",
+    FAILED = "FAILED",
+}
+
+export enum MANDI_SYNC_TRIGGER {
+    CRON = "CRON",
+    MANUAL = "MANUAL",
+    BACKFILL = "BACKFILL",
+}
+
+export enum MANDI_SORT_BY {
+    MODAL_PRICE = "modalPrice",
+    MIN_PRICE = "minPrice",
+    MAX_PRICE = "maxPrice",
+    MARKET_NAME = "marketName",
+}
+
+export enum MANDI_SORT_ORDER {
+    ASC = "ASC",
+    DESC = "DESC",
+}
+
+export const MANDI_DATA_SOURCE = {
+    DATA_GOV_AGMARKNET: "DATA_GOV_AGMARKNET",
+} as const;
+
+export const MANDI_ATTRIBUTION = "Source: AGMARKNET via Open Government Data (data.gov.in) - Government Open Data License (India)";
+
+export const MANDI_DEFAULT_STATE = "Gujarat";
 
 export const ENVIRONMENTS = {
     DEVELOPMENT: "DEVELOPMENT",

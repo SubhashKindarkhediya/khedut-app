@@ -11,7 +11,9 @@ mongoose.plugin(transformIdInResponsePlugin);
 
 export const connectMongoDb = async (): Promise<typeof mongoose> => {
     mongoose.set("strictQuery", true);
-    const connection = await mongoose.connect(ENV_VARIABLE.MONGO_URI);
+    const connection = await mongoose.connect(ENV_VARIABLE.MONGO_URI, {
+        serverSelectionTimeoutMS: 5000,
+    });
     logger.info(`MongoDB connected successfully to ${connection.connection.host}:${connection.connection.port}/${connection.connection.name}`);
     return connection;
 };

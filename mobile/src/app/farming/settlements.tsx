@@ -820,8 +820,12 @@ const styles = StyleSheet.create({
     backBtn: {
         width: TOUCH_TARGET.smallHeight,
         height: TOUCH_TARGET.smallHeight,
+        alignItems: "center",
         justifyContent: "center",
-        alignItems: "flex-start",
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     headerTitleWrap: {
         flex: 1,

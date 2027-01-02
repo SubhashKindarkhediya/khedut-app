@@ -4,6 +4,7 @@ export * from "./AppDatePicker";
 export * from "./AppInput";
 export * from "./AppSelect";
 export * from "./AppToast";
+export * from "./BottomSheetModal";
 export * from "./FadeInSlide";
 export * from "./FarmYearSwitcher";
 export * from "./FormStickyFooter";

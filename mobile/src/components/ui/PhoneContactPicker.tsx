@@ -2,12 +2,11 @@ import * as Contacts from "expo-contacts/legacy";
 import { BookUser, Check, ChevronRight, Phone, Search, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, type StyleProp, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, type StyleProp, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
 import { showErrorToast } from "../../store";
 import type { IContact } from "../../types";
-import { useKeyboardVisible } from "../../utils";
+import { BottomSheetModal } from "./BottomSheetModal";
 import { VoiceMicButton } from "./VoiceMicButton";
 
 interface IPhoneBookEntry {
@@ -36,12 +35,10 @@ const normalizePhoneDigits = (raw?: string | null): string => {
 
 export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExistingContact, variant = "outline", style }: IPhoneContactPickerProps) => {
     const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
     const [searchText, setSearchText] = useState("");
     const [entries, setEntries] = useState<IPhoneBookEntry[]>([]);
-    const isKeyboardOpen = useKeyboardVisible(visible);
 
     const existingByPhone = useMemo(() => {
         const map = new Map<string, IContact>();
@@ -171,80 +168,69 @@ export const PhoneContactPicker = ({ onPick, existingContacts = [], onSelectExis
                 <Text style={[styles.triggerText, isPrimary ? styles.triggerTextPrimary : styles.triggerTextOutline]}>{t("phoneBook.pickBtn")}</Text>
             </Pressable>
 
-            <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
-                <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
-                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
-                    <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
-                        {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
-                        <View style={styles.header}>
-                            <View style={styles.titleCol}>
-                                <Text style={styles.title} numberOfLines={1}>
-                                    {t("phoneBook.modalTitle")}
-                                </Text>
-                                <Text style={styles.subtitle}>{t("phoneBook.contactsCount", { count: filteredEntries.length })}</Text>
-                            </View>
-                            <Pressable onPress={() => setVisible(false)} hitSlop={8} style={styles.closeBtn}>
-                                <X size={18} color={COLORS.textSecondary} />
-                            </Pressable>
-                        </View>
-
-                        <View style={styles.searchBar}>
-                            <Search size={17} color={COLORS.textMuted} />
-                            <TextInput
-                                style={styles.searchInput}
-                                value={searchText}
-                                onChangeText={setSearchText}
-                                placeholder={t("phoneBook.searchPlaceholder")}
-                                placeholderTextColor={COLORS.textMuted}
-                            />
-                            {searchText ? (
-                                <Pressable onPress={() => setSearchText("")} hitSlop={8}>
-                                    <X size={16} color={COLORS.textMuted} />
-                                </Pressable>
-                            ) : null}
-                            <VoiceMicButton value={searchText} onChangeText={setSearchText} />
-                        </View>
-
-                        <FlatList
-                            data={filteredEntries}
-                            keyExtractor={(item) => item.key}
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator={false}
-                            initialNumToRender={20}
-                            contentContainerStyle={styles.listContent}
-                            renderItem={({ item }) => (
-                                <Pressable onPress={() => handleSelectEntry(item)} style={styles.row}>
-                                    <View style={[styles.avatar, item.matchedAppContact ? styles.avatarSaved : null]}>
-                                        <Text style={[styles.avatarText, item.matchedAppContact ? styles.avatarTextSaved : null]}>{item.name.charAt(0).toUpperCase()}</Text>
-                                    </View>
-                                    <View style={styles.rowTextCol}>
-                                        <Text style={styles.rowName} numberOfLines={1}>
-                                            {item.name}
-                                        </Text>
-                                        <View style={styles.phoneRow}>
-                                            <Phone size={12} color={COLORS.textSecondary} />
-                                            <Text style={styles.rowPhone}>{item.displayPhone}</Text>
-                                        </View>
-                                    </View>
-                                    {item.matchedAppContact ? (
-                                        <View style={styles.savedBadge}>
-                                            <Check size={11} color={COLORS.success} />
-                                            <Text style={styles.savedBadgeText}>{t("phoneBook.alreadySavedBadge")}</Text>
-                                        </View>
-                                    ) : null}
-                                    <ChevronRight size={16} color={COLORS.textMuted} />
-                                </Pressable>
-                            )}
-                            ListEmptyComponent={
-                                <View style={styles.emptyBox}>
-                                    <BookUser size={28} color={COLORS.textMuted} />
-                                    <Text style={styles.emptyText}>{searchText.trim() ? t("phoneBook.noSearchResults") : t("phoneBook.emptyTitle")}</Text>
-                                </View>
-                            }
-                        />
+            <BottomSheetModal visible={visible} onClose={() => setVisible(false)} maxHeightPct="80%" contentStyle={styles.sheetOverride}>
+                <View style={styles.header}>
+                    <View style={styles.titleCol}>
+                        <Text style={styles.title} numberOfLines={1}>
+                            {t("phoneBook.modalTitle")}
+                        </Text>
+                        <Text style={styles.subtitle}>{t("phoneBook.contactsCount", { count: filteredEntries.length })}</Text>
                     </View>
-                </KeyboardAvoidingView>
-            </Modal>
+                    <Pressable onPress={() => setVisible(false)} hitSlop={8} style={styles.closeBtn}>
+                        <X size={18} color={COLORS.textSecondary} />
+                    </Pressable>
+                </View>
+
+                <View style={styles.searchBar}>
+                    <Search size={17} color={COLORS.textMuted} />
+                    <TextInput style={styles.searchInput} value={searchText} onChangeText={setSearchText} placeholder={t("phoneBook.searchPlaceholder")} placeholderTextColor={COLORS.textMuted} />
+                    {searchText ? (
+                        <Pressable onPress={() => setSearchText("")} hitSlop={8}>
+                            <X size={16} color={COLORS.textMuted} />
+                        </Pressable>
+                    ) : null}
+                    <VoiceMicButton value={searchText} onChangeText={setSearchText} />
+                </View>
+
+                <FlatList
+                    style={styles.list}
+                    data={filteredEntries}
+                    keyExtractor={(item) => item.key}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    initialNumToRender={20}
+                    contentContainerStyle={styles.listContent}
+                    renderItem={({ item }) => (
+                        <Pressable onPress={() => handleSelectEntry(item)} style={styles.row}>
+                            <View style={[styles.avatar, item.matchedAppContact ? styles.avatarSaved : null]}>
+                                <Text style={[styles.avatarText, item.matchedAppContact ? styles.avatarTextSaved : null]}>{item.name.charAt(0).toUpperCase()}</Text>
+                            </View>
+                            <View style={styles.rowTextCol}>
+                                <Text style={styles.rowName} numberOfLines={1}>
+                                    {item.name}
+                                </Text>
+                                <View style={styles.phoneRow}>
+                                    <Phone size={12} color={COLORS.textSecondary} />
+                                    <Text style={styles.rowPhone}>{item.displayPhone}</Text>
+                                </View>
+                            </View>
+                            {item.matchedAppContact ? (
+                                <View style={styles.savedBadge}>
+                                    <Check size={11} color={COLORS.success} />
+                                    <Text style={styles.savedBadgeText}>{t("phoneBook.alreadySavedBadge")}</Text>
+                                </View>
+                            ) : null}
+                            <ChevronRight size={16} color={COLORS.textMuted} />
+                        </Pressable>
+                    )}
+                    ListEmptyComponent={
+                        <View style={styles.emptyBox}>
+                            <BookUser size={28} color={COLORS.textMuted} />
+                            <Text style={styles.emptyText}>{searchText.trim() ? t("phoneBook.noSearchResults") : t("phoneBook.emptyTitle")}</Text>
+                        </View>
+                    }
+                />
+            </BottomSheetModal>
         </>
     );
 };
@@ -281,32 +267,12 @@ const styles = StyleSheet.create({
     triggerTextPrimary: {
         color: COLORS.textOnPrimary,
     },
-    backdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "flex-end",
-    },
-    sheet: {
-        backgroundColor: COLORS.surface,
-        borderTopLeftRadius: RADIUS.xl,
-        borderTopRightRadius: RADIUS.xl,
+    sheetOverride: {
+        paddingHorizontal: 0,
         paddingTop: SPACING.sm,
-        paddingBottom: SPACING.lg,
-        maxHeight: "80%",
     },
-    sheetFullScreen: {
-        flex: 1,
-        maxHeight: "100%",
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-    },
-    dragHandle: {
-        width: 40,
-        height: 4,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.border,
-        alignSelf: "center",
-        marginBottom: SPACING.sm,
+    list: {
+        flexShrink: 1,
     },
     header: {
         flexDirection: "row",

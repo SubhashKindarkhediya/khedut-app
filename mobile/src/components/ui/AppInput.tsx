@@ -1,10 +1,11 @@
-import { type ComponentRef, type Ref, useState } from "react";
+import { type ComponentRef, type ReactNode, type Ref, useState } from "react";
 import { StyleSheet, Text, TextInput, type TextInputProps, View, type ViewStyle } from "react-native";
 import { COLORS, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "../../constants";
 import { VoiceMicButton } from "./VoiceMicButton";
 
 interface IAppInputProps extends TextInputProps {
     label: string;
+    labelAccessory?: ReactNode;
     error?: string;
     prefixText?: string;
     enableVoice?: boolean;
@@ -16,6 +17,7 @@ const NUMERIC_KEYBOARDS = new Set<TextInputProps["keyboardType"]>(["numeric", "d
 
 export const AppInput = ({
     label,
+    labelAccessory,
     error,
     prefixText,
     enableVoice,
@@ -39,7 +41,14 @@ export const AppInput = ({
 
     return (
         <View style={[styles.container, containerStyle]}>
-            <Text style={styles.label}>{label}</Text>
+            {labelAccessory ? (
+                <View style={styles.labelRow}>
+                    <Text style={[styles.label, styles.labelInRow]}>{label}</Text>
+                    {labelAccessory}
+                </View>
+            ) : (
+                <Text style={styles.label}>{label}</Text>
+            )}
             <View style={[styles.inputWrapper, multiline && styles.multilineWrapper, isFocused && styles.focused, Boolean(error) && styles.errorBorder]}>
                 {prefixText ? <Text style={styles.prefix}>{prefixText}</Text> : null}
                 <TextInput
@@ -80,11 +89,22 @@ const styles = StyleSheet.create({
     container: {
         marginBottom: SPACING.md,
     },
+    labelRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: SPACING.xs,
+        marginBottom: SPACING.xs,
+    },
     label: {
         fontSize: FONT_SIZES.sm,
         fontWeight: "600",
         color: COLORS.textPrimary,
         marginBottom: SPACING.xs,
+    },
+    labelInRow: {
+        marginBottom: 0,
     },
     inputWrapper: {
         minHeight: TOUCH_TARGET.minHeight,

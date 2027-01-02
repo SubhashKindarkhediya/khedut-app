@@ -44,6 +44,12 @@ export class Payment extends Model<IPaymentAttributes, TPaymentCreationAttribute
         if (db.LabourEntry) {
             Payment.belongsTo(db.LabourEntry, { foreignKey: "targetId", as: "labourEntry", constraints: false });
         }
+        if (db.EquipmentRental) {
+            Payment.belongsTo(db.EquipmentRental, { foreignKey: "targetId", as: "equipmentRental", constraints: false });
+        }
+        if (db.EquipmentExpense) {
+            Payment.belongsTo(db.EquipmentExpense, { foreignKey: "targetId", as: "equipmentExpense", constraints: false });
+        }
     }
 
     public static addHooks(_db: Record<string, ModelStatic<Model>>): void {

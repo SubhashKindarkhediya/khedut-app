@@ -140,7 +140,11 @@ export default function ProfileSetupScreen() {
     };
 
     return (
-        <ScreenWrapper scrollable contentContainerStyle={styles.container}>
+        <ScreenWrapper
+            scrollable
+            contentContainerStyle={styles.container}
+            footer={<AppButton title={t("profileSetup.saveAndStart")} onPress={handleSubmit(onSubmit)} loading={saveMutation.isPending} />}
+        >
             <View style={styles.header}>
                 <Text style={styles.title}>{t("profileSetup.title")}</Text>
                 <Text style={styles.subtitle}>{t("profileSetup.subtitle")}</Text>
@@ -280,8 +284,6 @@ export default function ProfileSetupScreen() {
                     ) : null}
                 </AppCard>
             ) : null}
-
-            <AppButton title={t("profileSetup.saveAndStart")} onPress={handleSubmit(onSubmit)} loading={saveMutation.isPending} style={styles.saveBtn} />
         </ScreenWrapper>
     );
 }
@@ -387,8 +389,5 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.xs,
         color: COLORS.textSecondary,
         marginTop: 2,
-    },
-    saveBtn: {
-        marginTop: SPACING.xs,
     },
 });

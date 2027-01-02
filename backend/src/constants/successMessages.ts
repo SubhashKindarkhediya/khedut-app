@@ -134,3 +134,59 @@ export const REPORT_SUCCESS_MESSAGES = {
     PENDING_DUES_FETCHED: "Pending dues report fetched successfully",
     PARTY_LEDGER_FETCHED: "Party ledger fetched successfully",
 } as const;
+
+export const EQUIPMENT_SUCCESS_MESSAGES = {
+    CREATED: "Equipment created successfully",
+    FETCHED: "Equipments fetched successfully",
+    FETCHED_SINGLE: "Equipment fetched successfully",
+    UPDATED: "Equipment updated successfully",
+    DELETED: "Equipment deleted successfully",
+} as const;
+
+export const USER_EQUIPMENT_META_SUCCESS_MESSAGES = {
+    CREATED: "Equipment meta record created successfully",
+    FETCHED: "Equipment meta records fetched successfully",
+    FETCHED_SINGLE: "Equipment meta record fetched successfully",
+    CONTEXT_FETCHED: "Equipment context fetched successfully",
+    UPDATED: "Equipment meta record updated successfully",
+    DELETED: "Equipment meta record deleted successfully",
+} as const;
+
+export const EQUIPMENT_RENTAL_SUCCESS_MESSAGES = {
+    CREATED: "Equipment rental entry created successfully",
+    FETCHED: "Equipment rental entries fetched successfully",
+    FETCHED_SINGLE: "Equipment rental entry fetched successfully",
+    UPDATED: "Equipment rental entry updated successfully",
+    DELETED: "Equipment rental entry deleted successfully",
+} as const;
+
+export const EQUIPMENT_EXPENSE_SUCCESS_MESSAGES = {
+    CREATED: "Equipment expense entry created successfully",
+    FETCHED: "Equipment expense entries fetched successfully",
+    FETCHED_SINGLE: "Equipment expense entry fetched successfully",
+    UPDATED: "Equipment expense entry updated successfully",
+    DELETED: "Equipment expense entry deleted successfully",
+} as const;
+
+export const EQUIPMENT_REPORT_SUCCESS_MESSAGES = {
+    DASHBOARD_FETCHED: "Equipment dashboard summary fetched successfully",
+    BY_EQUIPMENT_FETCHED: "Per-equipment profit report fetched successfully",
+    PARTY_LEDGER_FETCHED: "Equipment party ledger fetched successfully",
+    DRIVER_LEDGER_FETCHED: "Equipment driver ledger fetched successfully",
+} as const;
+
+export const MANDI_SUCCESS_MESSAGES = {
+    DISTRICTS_FETCHED: "Mandi districts fetched successfully",
+    YARDS_FETCHED: "Mandi yards fetched successfully",
+    YARD_FETCHED: "Mandi yard fetched successfully",
+    COMMODITIES_FETCHED: "Mandi commodities fetched successfully",
+    CATEGORIES_FETCHED: "Commodity categories fetched successfully",
+    YARD_PRICES_FETCHED: "Mandi-wise prices fetched successfully",
+    COMMODITY_COMPARE_FETCHED: "Commodity comparison prices fetched successfully",
+    PRICE_HISTORY_FETCHED: "Price history and trends fetched successfully",
+    MY_CROP_PRICES_FETCHED: "My crop mandi prices fetched successfully",
+    PREFERENCES_FETCHED: "Mandi preferences fetched successfully",
+    PREFERENCES_UPDATED: "Mandi preferences updated successfully",
+    SYNC_TRIGGERED: "Mandi price sync completed",
+    SYNC_LOGS_FETCHED: "Mandi sync logs fetched successfully",
+} as const;

@@ -50,15 +50,39 @@ export default function HomeScreen() {
 
             <FadeInSlide delay={190} offsetY={16}>
                 <View style={styles.gridRow}>
-                    <GridModuleCard title={t("home.modules.equipmentTitle")} icon={<Tractor size={22} color={COLORS.infoBlue} />} iconBgColor={COLORS.infoBlueTint} />
-                    <GridModuleCard title={t("home.modules.dairyTitle")} icon={<Milk size={22} color={COLORS.peach} />} iconBgColor={COLORS.peachTint} />
+                    <GridModuleCard
+                        title={t("home.modules.equipmentTitle")}
+                        subtitle={t("home.modules.equipmentDesc")}
+                        icon={<Tractor size={22} color={COLORS.equipmentPrimary} />}
+                        iconBgColor={COLORS.equipmentPrimaryTint}
+                        isAvailable
+                        statusLabel={t("common.open")}
+                        onPress={() => router.push(ROUTES.EQUIPMENT_HUB)}
+                    />
+                    <GridModuleCard
+                        title={t("home.modules.mandiTitle")}
+                        subtitle={t("home.modules.mandiDesc")}
+                        icon={<TrendingUp size={21} color={COLORS.warning} />}
+                        iconBgColor={COLORS.warningTint}
+                        isAvailable
+                        statusLabel={t("common.open")}
+                        accentColor={COLORS.warning}
+                        accentTint={COLORS.warningTint}
+                        accentBorder="#FCD34D"
+                        onPress={() => router.push(ROUTES.MANDI_HUB)}
+                    />
                 </View>
             </FadeInSlide>
 
             <FadeInSlide delay={250} offsetY={16}>
                 <View style={styles.gridRow}>
-                    <GridModuleCard title={t("home.modules.mandiTitle")} icon={<TrendingUp size={22} color={COLORS.warning} />} iconBgColor={COLORS.warningTint} />
-                    <GridModuleCard title={t("home.modules.marketplaceTitle")} icon={<ShoppingBag size={22} color={COLORS.mintGreen} />} iconBgColor={COLORS.mintGreenTint} />
+                    <GridModuleCard
+                        title={t("home.modules.marketplaceTitle")}
+                        subtitle={t("home.modules.marketplaceDesc")}
+                        icon={<ShoppingBag size={21} color={COLORS.mintGreen} />}
+                        iconBgColor={COLORS.mintGreenTint}
+                    />
+                    <GridModuleCard title={t("home.modules.dairyTitle")} subtitle={t("home.modules.dairyDesc")} icon={<Milk size={21} color={COLORS.peach} />} iconBgColor={COLORS.peachTint} />
                 </View>
             </FadeInSlide>
         </ScreenWrapper>
@@ -117,12 +141,12 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.sm,
         fontWeight: "700",
         color: COLORS.textSecondary,
-        marginTop: SPACING.lg,
-        marginBottom: SPACING.sm + 2,
+        marginTop: SPACING.md + 2,
+        marginBottom: SPACING.sm,
     },
     gridRow: {
         flexDirection: "row",
-        gap: SPACING.md,
-        marginBottom: SPACING.sm + 2,
+        gap: SPACING.sm + 4,
+        marginBottom: SPACING.sm + 4,
     },
 });

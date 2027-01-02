@@ -9,6 +9,7 @@ export type TPaymentCreationAttributes = Optional<
 
 export type TPaymentCreatePayload = {
     userId?: string;
+    farmYearId?: string | null;
     targetType: PAYMENT_TARGET_TYPE;
     targetId: string;
     direction?: PAYMENT_DIRECTION;

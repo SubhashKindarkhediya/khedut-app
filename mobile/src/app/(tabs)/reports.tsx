@@ -289,7 +289,10 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
         paddingHorizontal: SPACING.lg,
         paddingTop: SPACING.md,
-        paddingBottom: SPACING.sm,
+        paddingBottom: SPACING.sm + 2,
+        marginBottom: SPACING.sm + 2,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
         gap: SPACING.sm,
     },
     title: {

@@ -4,9 +4,8 @@ import { Check, X } from "lucide-react-native";
 import { useEffect, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppButton, AppInput, AppSelect, AppToastBanner, type ISelectOption, PhoneContactPicker } from "@/components/ui";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppButton, AppInput, AppSelect, BottomSheetModal, type ISelectOption, PhoneContactPicker } from "@/components/ui";
 import {
     type AREA_UNIT,
     BHAG_SHARE_PRESETS,
@@ -25,7 +24,7 @@ import {
 import { userFarmMetaService } from "@/services";
 import { showErrorToast } from "@/store";
 import type { IContact, ICrop, IUserFarmMeta } from "@/types";
-import { extractApiErrorMessage, extractFirstFormError, getActiveContactsList, sanitizeDecimalInput, useKeyboardVisible } from "@/utils";
+import { extractApiErrorMessage, extractFirstFormError, getActiveContactsList, sanitizeDecimalInput } from "@/utils";
 import { partnerMetaFormSchema, type TPartnerMetaFormValues } from "@/validations";
 
 interface IPartnerMetaModalProps {
@@ -108,8 +107,6 @@ export const PartnerMetaModal = ({
     editingMeta = null,
 }: IPartnerMetaModalProps) => {
     const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
-    const isKeyboardOpen = useKeyboardVisible(visible);
     const queryClient = useQueryClient();
     const isEditMode = Boolean(editingMeta);
 
@@ -458,318 +455,282 @@ export const PartnerMetaModal = ({
     );
 
     return (
-        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={[styles.backdrop, isKeyboardOpen && styles.backdropFullScreen]}>
-                <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <BottomSheetModal visible={visible} onClose={onClose} showToastBanner contentStyle={styles.sheetOverride}>
+            <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>{isEditMode ? t("partnerMeta.editBtn") : t("partnerMeta.addBtn")}</Text>
+                <Pressable onPress={onClose} hitSlop={8}>
+                    <X size={20} color={COLORS.textSecondary} />
+                </Pressable>
+            </View>
 
-                <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
-                    <View style={styles.sheetHeader}>
-                        <Text style={styles.sheetTitle}>{isEditMode ? t("partnerMeta.editBtn") : t("partnerMeta.addBtn")}</Text>
-                        <Pressable onPress={onClose} hitSlop={8}>
-                            <X size={20} color={COLORS.textSecondary} />
+            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+                <Controller
+                    control={control}
+                    name="memberType"
+                    render={({ field: { onChange, value } }) => <AppSelect label={t("partnerMeta.memberTypeLabel")} value={value} options={memberTypeOptions} onChange={onChange} />}
+                />
+
+                <Controller
+                    control={control}
+                    name="contactId"
+                    render={({ field: { onChange, value } }) => <AppSelect label={t("partnerMeta.selectContactLabel")} value={value} options={contactOptions} onChange={onChange} searchable />}
+                />
+
+                {!selectedContactId && !isEditMode ? (
+                    <>
+                        <PhoneContactPicker
+                            existingContacts={contacts}
+                            onSelectExistingContact={(matched) => {
+                                setValue("contactId", matched.id, { shouldValidate: true });
+                                setValue("contactName", "");
+                                setValue("contactPhone", "");
+                            }}
+                            onPick={({ name, phone }) => {
+                                setValue("contactName", name, { shouldValidate: true });
+                                setValue("contactPhone", phone, { shouldValidate: true });
+                            }}
+                        />
+
+                        <Controller
+                            control={control}
+                            name="contactName"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <AppInput
+                                    label={t("partnerMeta.contactNameLabel")}
+                                    placeholder={t("partnerMeta.contactNamePlaceholder")}
+                                    value={value}
+                                    onBlur={onBlur}
+                                    onChangeText={onChange}
+                                    error={errors.contactName?.message ? t(errors.contactName.message) : undefined}
+                                />
+                            )}
+                        />
+
+                        <Controller
+                            control={control}
+                            name="contactPhone"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <AppInput
+                                    label={t("partnerMeta.contactPhoneLabel")}
+                                    placeholder={t("contacts.phonePlaceholder")}
+                                    prefixText={DEFAULT_COUNTRY_CODE}
+                                    keyboardType="phone-pad"
+                                    maxLength={10}
+                                    value={value}
+                                    onBlur={onBlur}
+                                    onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ""))}
+                                    error={errors.contactPhone?.message ? t(errors.contactPhone.message) : undefined}
+                                />
+                            )}
+                        />
+                    </>
+                ) : null}
+
+                <View style={styles.sectionBlock}>
+                    <Text style={styles.fieldLabel}>{t("partnerMeta.areaScopeLabel")}</Text>
+                    <View style={styles.scopeRow}>
+                        <Pressable
+                            onPress={() => {
+                                setValue("areaScope", "FULL");
+                                setValue("allocatedAreaValue", "");
+                                setValue("cropIds", []);
+                            }}
+                            style={[styles.scopePill, areaScope === "FULL" && styles.scopePillActive]}
+                        >
+                            <Text style={[styles.scopePillText, areaScope === "FULL" && styles.scopePillTextActive]}>
+                                {t("partnerMeta.areaFullOption", { area: farmAreaValue, unit: areaUnitLabel })}
+                            </Text>
+                        </Pressable>
+
+                        <Pressable onPress={() => setValue("areaScope", "PARTIAL")} style={[styles.scopePill, areaScope === "PARTIAL" && styles.scopePillActive]}>
+                            <Text style={[styles.scopePillText, areaScope === "PARTIAL" && styles.scopePillTextActive]}>{t("partnerMeta.areaPartialOption", { unit: areaUnitLabel })}</Text>
                         </Pressable>
                     </View>
 
-                    <ScrollView
-                        style={[styles.scrollArea, isKeyboardOpen && styles.scrollAreaFull]}
-                        contentContainerStyle={styles.scrollContent}
-                        showsVerticalScrollIndicator={true}
-                        keyboardShouldPersistTaps="handled"
-                        nestedScrollEnabled
-                    >
+                    {areaScope === "PARTIAL" ? (
+                        <View style={styles.partialBox}>
+                            <Controller
+                                control={control}
+                                name="allocatedAreaValue"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <AppInput
+                                        label={t("partnerMeta.allocatedAreaLabel", { total: farmAreaValue, unit: areaUnitLabel })}
+                                        placeholder="0"
+                                        keyboardType="decimal-pad"
+                                        value={value}
+                                        onBlur={onBlur}
+                                        onChangeText={(text) => onChange(sanitizeDecimalInput(text))}
+                                        error={errors.allocatedAreaValue?.message ? t(errors.allocatedAreaValue.message) : undefined}
+                                    />
+                                )}
+                            />
+
+                            {!isLeaseModeRole && farmCrops.length > 0 ? (
+                                <View>
+                                    <Text style={styles.fieldLabel}>{t("partnerMeta.cropScopeLabel")}</Text>
+                                    <Text style={styles.sectionHint}>{t("partnerMeta.cropScopeHint")}</Text>
+                                    <View style={styles.categoriesGrid}>
+                                        {farmCrops.map((crop) => {
+                                            const checked = selectedCropIds.includes(crop.id);
+                                            return (
+                                                <Pressable key={crop.id} onPress={() => toggleCrop(crop.id)} style={[styles.categoryChip, checked && styles.categoryChipActive]}>
+                                                    <View style={[styles.miniCheck, checked && styles.miniCheckActive]}>{checked ? <Check size={10} color={COLORS.textOnPrimary} /> : null}</View>
+                                                    <Text style={[styles.categoryChipText, checked && styles.categoryChipTextActive]}>
+                                                        {crop.cropName} ({Number(crop.areaValue ?? farmAreaValue)} {t(`farms.areaUnits.${crop.areaUnit || farmAreaUnit}`)})
+                                                    </Text>
+                                                </Pressable>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+                            ) : null}
+                        </View>
+                    ) : null}
+                </View>
+
+                {isLeaseModeRole ? (
+                    <Controller
+                        control={control}
+                        name="yearlyRent"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                            <AppInput
+                                label={t("partnerMeta.yearlyRentLabel")}
+                                placeholder="0"
+                                keyboardType="numeric"
+                                value={value}
+                                onBlur={onBlur}
+                                onChangeText={(text) => onChange(sanitizeDecimalInput(text))}
+                                error={errors.yearlyRent?.message ? t(errors.yearlyRent.message) : undefined}
+                            />
+                        )}
+                    />
+                ) : (
+                    <>
                         <Controller
                             control={control}
-                            name="memberType"
-                            render={({ field: { onChange, value } }) => <AppSelect label={t("partnerMeta.memberTypeLabel")} value={value} options={memberTypeOptions} onChange={onChange} />}
+                            name="incomeSharePct"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                                <ShareDualBoxRow
+                                    bhagLabel={t("partnerMeta.incomeBhagLabel")}
+                                    pctLabel={t("partnerMeta.incomeShareLabel")}
+                                    value={value}
+                                    onBlur={onBlur}
+                                    onChangeValue={(next) => {
+                                        onChange(next);
+                                        if (sameExpIncShare) {
+                                            setValue("expenseSharePct", next);
+                                        }
+                                    }}
+                                    bhagOptions={bhagOptions}
+                                    errorText={errors.incomeSharePct?.message ? t(errors.incomeSharePct.message) : undefined}
+                                />
+                            )}
                         />
 
-                        <Controller
-                            control={control}
-                            name="contactId"
-                            render={({ field: { onChange, value } }) => <AppSelect label={t("partnerMeta.selectContactLabel")} value={value} options={contactOptions} onChange={onChange} searchable />}
-                        />
+                        <Pressable
+                            onPress={() => {
+                                const nextVal = !sameExpIncShare;
+                                setValue("sameExpIncShare", nextVal);
+                                if (nextVal && incomeShareVal) {
+                                    setValue("expenseSharePct", incomeShareVal);
+                                }
+                            }}
+                            style={styles.toggleRow}
+                        >
+                            <View style={[styles.checkboxBox, sameExpIncShare && styles.checkboxBoxActive]}>{sameExpIncShare ? <Check size={13} color={COLORS.textOnPrimary} /> : null}</View>
+                            <Text style={styles.toggleLabel}>{t("partnerMeta.sameExpIncToggle")}</Text>
+                        </Pressable>
 
-                        {!selectedContactId && !isEditMode ? (
+                        {!sameExpIncShare ? (
+                            <Controller
+                                control={control}
+                                name="expenseSharePct"
+                                render={({ field: { onChange, onBlur, value } }) => (
+                                    <ShareDualBoxRow
+                                        bhagLabel={t("partnerMeta.expenseBhagLabel")}
+                                        pctLabel={t("partnerMeta.expenseShareLabel")}
+                                        value={value}
+                                        onBlur={onBlur}
+                                        onChangeValue={onChange}
+                                        bhagOptions={bhagOptions}
+                                        errorText={errors.expenseSharePct?.message ? t(errors.expenseSharePct.message) : undefined}
+                                    />
+                                )}
+                            />
+                        ) : null}
+
+                        <View style={[styles.previewPill, isOwnerPreviewInvalid && styles.previewPillError]}>
+                            <Text style={[styles.previewText, isOwnerPreviewInvalid && styles.previewTextError]}>
+                                {t("partnerMeta.ownerSharePreview", {
+                                    exp: ownerExpPreview,
+                                    inc: ownerIncPreview,
+                                })}
+                            </Text>
+                        </View>
+
+                        {effectiveExpNum > 0 ? (
                             <>
-                                <PhoneContactPicker
-                                    existingContacts={contacts}
-                                    onSelectExistingContact={(matched) => {
-                                        setValue("contactId", matched.id, { shouldValidate: true });
-                                        setValue("contactName", "");
-                                        setValue("contactPhone", "");
-                                    }}
-                                    onPick={({ name, phone }) => {
-                                        setValue("contactName", name, { shouldValidate: true });
-                                        setValue("contactPhone", phone, { shouldValidate: true });
-                                    }}
-                                />
+                                <View style={styles.sectionBlock}>
+                                    <Text style={styles.fieldLabel}>{t("partnerMeta.categoriesTitle")}</Text>
+                                    <Text style={styles.sectionHint}>{t("partnerMeta.categoriesHint")}</Text>
+                                    <View style={styles.categoriesGrid}>
+                                        {PARTNER_INPUT_EXPENSE_CATEGORIES.map((cat) => {
+                                            const checked = selectedCategories.includes(cat);
+                                            return (
+                                                <Pressable key={cat} onPress={() => toggleCategory(cat)} style={[styles.categoryChip, checked && styles.categoryChipActive]}>
+                                                    <View style={[styles.miniCheck, checked && styles.miniCheckActive]}>{checked ? <Check size={10} color={COLORS.textOnPrimary} /> : null}</View>
+                                                    <Text style={[styles.categoryChipText, checked && styles.categoryChipTextActive]}>{t(`partnerMeta.expenseCategories.${cat}`)}</Text>
+                                                </Pressable>
+                                            );
+                                        })}
 
-                                <Controller
-                                    control={control}
-                                    name="contactName"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <AppInput
-                                            label={t("partnerMeta.contactNameLabel")}
-                                            placeholder={t("partnerMeta.contactNamePlaceholder")}
-                                            value={value}
-                                            onBlur={onBlur}
-                                            onChangeText={onChange}
-                                            error={errors.contactName?.message ? t(errors.contactName.message) : undefined}
-                                        />
-                                    )}
-                                />
+                                        <Pressable onPress={toggleAllCategories} style={[styles.categoryChip, isAllCategoriesSelected && styles.categoryChipAllActive]}>
+                                            <View style={[styles.miniCheck, isAllCategoriesSelected && styles.miniCheckActive]}>
+                                                {isAllCategoriesSelected ? <Check size={10} color={COLORS.textOnPrimary} /> : null}
+                                            </View>
+                                            <Text style={[styles.categoryChipText, isAllCategoriesSelected && styles.categoryChipTextActive]}>{t("partnerMeta.allCategoriesChip")}</Text>
+                                        </Pressable>
+                                    </View>
+                                </View>
 
-                                <Controller
-                                    control={control}
-                                    name="contactPhone"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <AppInput
-                                            label={t("partnerMeta.contactPhoneLabel")}
-                                            placeholder={t("contacts.phonePlaceholder")}
-                                            prefixText={DEFAULT_COUNTRY_CODE}
-                                            keyboardType="phone-pad"
-                                            maxLength={10}
-                                            value={value}
-                                            onBlur={onBlur}
-                                            onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ""))}
-                                            error={errors.contactPhone?.message ? t(errors.contactPhone.message) : undefined}
-                                        />
-                                    )}
-                                />
+                                {farmLandType === LAND_TYPE.LEASED ? (
+                                    <Pressable onPress={() => setValue("shareLandRent", !shareLandRent)} style={styles.rentCheckBoxCard}>
+                                        <View style={[styles.checkboxBox, shareLandRent && styles.checkboxBoxActive]}>{shareLandRent ? <Check size={13} color={COLORS.textOnPrimary} /> : null}</View>
+                                        <View style={styles.rentCheckCopy}>
+                                            <Text style={styles.toggleLabel}>{t("partnerMeta.shareLandRentLabel")}</Text>
+                                            <Text style={styles.sectionHint}>{t("partnerMeta.shareLandRentHint", { pct: effectiveExpNum })}</Text>
+                                        </View>
+                                    </Pressable>
+                                ) : null}
                             </>
                         ) : null}
 
                         <View style={styles.sectionBlock}>
-                            <Text style={styles.fieldLabel}>{t("partnerMeta.areaScopeLabel")}</Text>
-                            <View style={styles.scopeRow}>
-                                <Pressable
-                                    onPress={() => {
-                                        setValue("areaScope", "FULL");
-                                        setValue("allocatedAreaValue", "");
-                                        setValue("cropIds", []);
-                                    }}
-                                    style={[styles.scopePill, areaScope === "FULL" && styles.scopePillActive]}
-                                >
-                                    <Text style={[styles.scopePillText, areaScope === "FULL" && styles.scopePillTextActive]}>
-                                        {t("partnerMeta.areaFullOption", { area: farmAreaValue, unit: areaUnitLabel })}
-                                    </Text>
-                                </Pressable>
-
-                                <Pressable onPress={() => setValue("areaScope", "PARTIAL")} style={[styles.scopePill, areaScope === "PARTIAL" && styles.scopePillActive]}>
-                                    <Text style={[styles.scopePillText, areaScope === "PARTIAL" && styles.scopePillTextActive]}>{t("partnerMeta.areaPartialOption", { unit: areaUnitLabel })}</Text>
-                                </Pressable>
-                            </View>
-
-                            {areaScope === "PARTIAL" ? (
-                                <View style={styles.partialBox}>
-                                    <Controller
-                                        control={control}
-                                        name="allocatedAreaValue"
-                                        render={({ field: { onChange, onBlur, value } }) => (
-                                            <AppInput
-                                                label={t("partnerMeta.allocatedAreaLabel", { total: farmAreaValue, unit: areaUnitLabel })}
-                                                placeholder="0"
-                                                keyboardType="decimal-pad"
-                                                value={value}
-                                                onBlur={onBlur}
-                                                onChangeText={(text) => onChange(sanitizeDecimalInput(text))}
-                                                error={errors.allocatedAreaValue?.message ? t(errors.allocatedAreaValue.message) : undefined}
-                                            />
-                                        )}
-                                    />
-
-                                    {!isLeaseModeRole && farmCrops.length > 0 ? (
-                                        <View>
-                                            <Text style={styles.fieldLabel}>{t("partnerMeta.cropScopeLabel")}</Text>
-                                            <Text style={styles.sectionHint}>{t("partnerMeta.cropScopeHint")}</Text>
-                                            <View style={styles.categoriesGrid}>
-                                                {farmCrops.map((crop) => {
-                                                    const checked = selectedCropIds.includes(crop.id);
-                                                    return (
-                                                        <Pressable key={crop.id} onPress={() => toggleCrop(crop.id)} style={[styles.categoryChip, checked && styles.categoryChipActive]}>
-                                                            <View style={[styles.miniCheck, checked && styles.miniCheckActive]}>
-                                                                {checked ? <Check size={10} color={COLORS.textOnPrimary} /> : null}
-                                                            </View>
-                                                            <Text style={[styles.categoryChipText, checked && styles.categoryChipTextActive]}>
-                                                                {crop.cropName} ({Number(crop.areaValue ?? farmAreaValue)} {t(`farms.areaUnits.${crop.areaUnit || farmAreaUnit}`)})
-                                                            </Text>
-                                                        </Pressable>
-                                                    );
-                                                })}
-                                            </View>
-                                        </View>
-                                    ) : null}
-                                </View>
-                            ) : null}
-                        </View>
-
-                        {isLeaseModeRole ? (
-                            <Controller
-                                control={control}
-                                name="yearlyRent"
-                                render={({ field: { onChange, onBlur, value } }) => (
-                                    <AppInput
-                                        label={t("partnerMeta.yearlyRentLabel")}
-                                        placeholder="0"
-                                        keyboardType="numeric"
-                                        value={value}
-                                        onBlur={onBlur}
-                                        onChangeText={(text) => onChange(sanitizeDecimalInput(text))}
-                                        error={errors.yearlyRent?.message ? t(errors.yearlyRent.message) : undefined}
-                                    />
-                                )}
+                            <AppSelect
+                                label={t("partnerMeta.labourTitle")}
+                                value={labourShareMode}
+                                options={labourOptions}
+                                onChange={(val) => setValue("labourShareMode", val as "SHARED" | "EXCLUDED" | "PARTNER_FULL")}
+                                containerStyle={styles.labourSelectContainer}
                             />
-                        ) : (
-                            <>
-                                <Controller
-                                    control={control}
-                                    name="incomeSharePct"
-                                    render={({ field: { onChange, onBlur, value } }) => (
-                                        <ShareDualBoxRow
-                                            bhagLabel={t("partnerMeta.incomeBhagLabel")}
-                                            pctLabel={t("partnerMeta.incomeShareLabel")}
-                                            value={value}
-                                            onBlur={onBlur}
-                                            onChangeValue={(next) => {
-                                                onChange(next);
-                                                if (sameExpIncShare) {
-                                                    setValue("expenseSharePct", next);
-                                                }
-                                            }}
-                                            bhagOptions={bhagOptions}
-                                            errorText={errors.incomeSharePct?.message ? t(errors.incomeSharePct.message) : undefined}
-                                        />
-                                    )}
-                                />
+                            <Text style={styles.labourHintText}>{t(`partnerMeta.labourHints.${activeLabourHintKey}`, { pct: effectiveExpNum || 0 })}</Text>
+                        </View>
+                    </>
+                )}
+            </ScrollView>
 
-                                <Pressable
-                                    onPress={() => {
-                                        const nextVal = !sameExpIncShare;
-                                        setValue("sameExpIncShare", nextVal);
-                                        if (nextVal && incomeShareVal) {
-                                            setValue("expenseSharePct", incomeShareVal);
-                                        }
-                                    }}
-                                    style={styles.toggleRow}
-                                >
-                                    <View style={[styles.checkboxBox, sameExpIncShare && styles.checkboxBoxActive]}>{sameExpIncShare ? <Check size={13} color={COLORS.textOnPrimary} /> : null}</View>
-                                    <Text style={styles.toggleLabel}>{t("partnerMeta.sameExpIncToggle")}</Text>
-                                </Pressable>
-
-                                {!sameExpIncShare ? (
-                                    <Controller
-                                        control={control}
-                                        name="expenseSharePct"
-                                        render={({ field: { onChange, onBlur, value } }) => (
-                                            <ShareDualBoxRow
-                                                bhagLabel={t("partnerMeta.expenseBhagLabel")}
-                                                pctLabel={t("partnerMeta.expenseShareLabel")}
-                                                value={value}
-                                                onBlur={onBlur}
-                                                onChangeValue={onChange}
-                                                bhagOptions={bhagOptions}
-                                                errorText={errors.expenseSharePct?.message ? t(errors.expenseSharePct.message) : undefined}
-                                            />
-                                        )}
-                                    />
-                                ) : null}
-
-                                <View style={[styles.previewPill, isOwnerPreviewInvalid && styles.previewPillError]}>
-                                    <Text style={[styles.previewText, isOwnerPreviewInvalid && styles.previewTextError]}>
-                                        {t("partnerMeta.ownerSharePreview", {
-                                            exp: ownerExpPreview,
-                                            inc: ownerIncPreview,
-                                        })}
-                                    </Text>
-                                </View>
-
-                                {effectiveExpNum > 0 ? (
-                                    <>
-                                        <View style={styles.sectionBlock}>
-                                            <Text style={styles.fieldLabel}>{t("partnerMeta.categoriesTitle")}</Text>
-                                            <Text style={styles.sectionHint}>{t("partnerMeta.categoriesHint")}</Text>
-                                            <View style={styles.categoriesGrid}>
-                                                {PARTNER_INPUT_EXPENSE_CATEGORIES.map((cat) => {
-                                                    const checked = selectedCategories.includes(cat);
-                                                    return (
-                                                        <Pressable key={cat} onPress={() => toggleCategory(cat)} style={[styles.categoryChip, checked && styles.categoryChipActive]}>
-                                                            <View style={[styles.miniCheck, checked && styles.miniCheckActive]}>
-                                                                {checked ? <Check size={10} color={COLORS.textOnPrimary} /> : null}
-                                                            </View>
-                                                            <Text style={[styles.categoryChipText, checked && styles.categoryChipTextActive]}>{t(`partnerMeta.expenseCategories.${cat}`)}</Text>
-                                                        </Pressable>
-                                                    );
-                                                })}
-
-                                                <Pressable onPress={toggleAllCategories} style={[styles.categoryChip, isAllCategoriesSelected && styles.categoryChipAllActive]}>
-                                                    <View style={[styles.miniCheck, isAllCategoriesSelected && styles.miniCheckActive]}>
-                                                        {isAllCategoriesSelected ? <Check size={10} color={COLORS.textOnPrimary} /> : null}
-                                                    </View>
-                                                    <Text style={[styles.categoryChipText, isAllCategoriesSelected && styles.categoryChipTextActive]}>{t("partnerMeta.allCategoriesChip")}</Text>
-                                                </Pressable>
-                                            </View>
-                                        </View>
-
-                                        {farmLandType === LAND_TYPE.LEASED ? (
-                                            <Pressable onPress={() => setValue("shareLandRent", !shareLandRent)} style={styles.rentCheckBoxCard}>
-                                                <View style={[styles.checkboxBox, shareLandRent && styles.checkboxBoxActive]}>
-                                                    {shareLandRent ? <Check size={13} color={COLORS.textOnPrimary} /> : null}
-                                                </View>
-                                                <View style={styles.rentCheckCopy}>
-                                                    <Text style={styles.toggleLabel}>{t("partnerMeta.shareLandRentLabel")}</Text>
-                                                    <Text style={styles.sectionHint}>{t("partnerMeta.shareLandRentHint", { pct: effectiveExpNum })}</Text>
-                                                </View>
-                                            </Pressable>
-                                        ) : null}
-                                    </>
-                                ) : null}
-
-                                <View style={styles.sectionBlock}>
-                                    <AppSelect
-                                        label={t("partnerMeta.labourTitle")}
-                                        value={labourShareMode}
-                                        options={labourOptions}
-                                        onChange={(val) => setValue("labourShareMode", val as "SHARED" | "EXCLUDED" | "PARTNER_FULL")}
-                                        containerStyle={styles.labourSelectContainer}
-                                    />
-                                    <Text style={styles.labourHintText}>{t(`partnerMeta.labourHints.${activeLabourHintKey}`, { pct: effectiveExpNum || 0 })}</Text>
-                                </View>
-                            </>
-                        )}
-                    </ScrollView>
-
-                    <View style={styles.sheetFooter}>
-                        <AppButton title={t("common.save")} onPress={handleFormSubmit} loading={saveMetaMutation.isPending} />
-                    </View>
-                </View>
-                <AppToastBanner />
-            </KeyboardAvoidingView>
-        </Modal>
+            <View style={styles.sheetFooter}>
+                <AppButton title={t("common.save")} onPress={handleFormSubmit} loading={saveMetaMutation.isPending} />
+            </View>
+        </BottomSheetModal>
     );
 };
 
 const styles = StyleSheet.create({
-    backdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "center",
-        padding: SPACING.md,
-    },
-    backdropFullScreen: {
-        padding: 0,
-        justifyContent: "flex-end",
-    },
-    sheet: {
-        backgroundColor: COLORS.surface,
-        borderRadius: RADIUS.lg,
-        maxHeight: "90%",
-        width: "100%",
+    sheetOverride: {
+        paddingHorizontal: 0,
+        paddingTop: SPACING.sm,
         overflow: "hidden",
-    },
-    sheetFullScreen: {
-        flex: 1,
-        maxHeight: "100%",
-        borderRadius: 0,
     },
     sheetHeader: {
         flexDirection: "row",
@@ -788,16 +749,13 @@ const styles = StyleSheet.create({
     scrollArea: {
         flexShrink: 1,
     },
-    scrollAreaFull: {
-        flex: 1,
-    },
     scrollContent: {
         padding: SPACING.lg,
         paddingBottom: SPACING.md,
     },
     sheetFooter: {
         paddingHorizontal: SPACING.lg,
-        paddingVertical: SPACING.md,
+        paddingVertical: SPACING.sm + 2,
         borderTopWidth: 1,
         borderTopColor: COLORS.border,
         backgroundColor: COLORS.surface,

@@ -16,6 +16,7 @@ const FILTER_TYPES: Array<"ALL" | CONTACT_TYPE> = [
     CONTACT_TYPE.TENANT,
     CONTACT_TYPE.SHOP,
     CONTACT_TYPE.BUYER,
+    CONTACT_TYPE.DRIVER,
     CONTACT_TYPE.WORKER,
     CONTACT_TYPE.OTHER,
 ];
@@ -190,7 +191,10 @@ const styles = StyleSheet.create({
         alignItems: "center",
         paddingHorizontal: SPACING.md,
         paddingTop: SPACING.sm,
-        paddingBottom: SPACING.xs,
+        paddingBottom: SPACING.sm + 2,
+        marginBottom: SPACING.xs,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
         gap: SPACING.sm,
     },
     backBtn: {

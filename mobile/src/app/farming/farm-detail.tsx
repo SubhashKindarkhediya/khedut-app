@@ -19,6 +19,7 @@ import {
     ROUTES,
     SEASON_TYPE,
     SPACING,
+    TOUCH_TARGET,
 } from "@/constants";
 import { PartnerMetaModal } from "@/modules/farming/PartnerMetaModal";
 import { contactService, cropService, farmService, userFarmMetaService } from "@/services";
@@ -716,12 +717,22 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: SPACING.md,
+        paddingTop: SPACING.md,
+        paddingBottom: SPACING.sm + 2,
         gap: SPACING.sm,
-        marginBottom: SPACING.xs,
+        marginBottom: SPACING.md,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
-        padding: SPACING.xs,
+        width: TOUCH_TARGET.smallHeight,
+        height: TOUCH_TARGET.smallHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     headerTitle: {
         flex: 1,

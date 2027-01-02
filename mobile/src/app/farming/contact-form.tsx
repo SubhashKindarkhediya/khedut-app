@@ -7,13 +7,22 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppButton, AppCard, AppInput, AppSelect, FormStickyFooter, PhoneContactPicker, ScreenWrapper } from "@/components/ui";
-import { COLORS, COMMON_STATUS, CONTACT_TYPE, DEFAULT_COUNTRY_CODE, FONT_SIZES, SPACING } from "@/constants";
+import { COLORS, COMMON_STATUS, CONTACT_TYPE, DEFAULT_COUNTRY_CODE, FONT_SIZES, RADIUS, SPACING, TOUCH_TARGET } from "@/constants";
 import { contactService } from "@/services";
 import { useAuthStore } from "@/store";
 import { extractApiErrorMessage, extractFirstFormError } from "@/utils";
 import { contactFormSchema, type TContactFormValues } from "@/validations";
 
-const CONTACT_TYPE_LIST = [CONTACT_TYPE.PARTNER, CONTACT_TYPE.LANDOWNER, CONTACT_TYPE.TENANT, CONTACT_TYPE.SHOP, CONTACT_TYPE.BUYER, CONTACT_TYPE.WORKER, CONTACT_TYPE.OTHER] as const;
+const CONTACT_TYPE_LIST = [
+    CONTACT_TYPE.PARTNER,
+    CONTACT_TYPE.LANDOWNER,
+    CONTACT_TYPE.TENANT,
+    CONTACT_TYPE.SHOP,
+    CONTACT_TYPE.BUYER,
+    CONTACT_TYPE.DRIVER,
+    CONTACT_TYPE.WORKER,
+    CONTACT_TYPE.OTHER,
+] as const;
 
 export default function ContactFormScreen() {
     const { t } = useTranslation();
@@ -279,12 +288,22 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: SPACING.md,
+        paddingTop: SPACING.md,
+        paddingBottom: SPACING.sm + 2,
         gap: SPACING.sm,
-        marginBottom: SPACING.sm,
+        marginBottom: SPACING.md,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
-        padding: SPACING.xs,
+        width: TOUCH_TARGET.smallHeight,
+        height: TOUCH_TARGET.smallHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     title: {
         flex: 1,

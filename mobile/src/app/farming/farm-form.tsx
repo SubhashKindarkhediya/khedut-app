@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppCard, AppInput, AppSelect, FormStickyFooter, type ISelectOption, PhoneContactPicker, ScreenWrapper } from "@/components/ui";
-import { AREA_UNIT, COLORS, CONTACT_TYPE, DEFAULT_COUNTRY_CODE, FONT_SIZES, LAND_TYPE, META_MEMBER_TYPE, META_RECORD_TYPE, RADIUS, SPACING } from "@/constants";
+import { AREA_UNIT, COLORS, CONTACT_TYPE, DEFAULT_COUNTRY_CODE, FONT_SIZES, LAND_TYPE, META_MEMBER_TYPE, META_RECORD_TYPE, RADIUS, SPACING, TOUCH_TARGET } from "@/constants";
 import { contactService, farmService, locationService, userFarmMetaService } from "@/services";
 import { showErrorToast, useAppStore, useAuthStore } from "@/store";
 import type { IPincodeOffice } from "@/types";
@@ -530,12 +530,22 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: SPACING.md,
+        paddingTop: SPACING.md,
+        paddingBottom: SPACING.sm + 2,
         gap: SPACING.sm,
-        marginBottom: SPACING.xs,
+        marginBottom: SPACING.md,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
-        padding: SPACING.xs,
+        width: TOUCH_TARGET.smallHeight,
+        height: TOUCH_TARGET.smallHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: RADIUS.pill,
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     title: {
         flex: 1,

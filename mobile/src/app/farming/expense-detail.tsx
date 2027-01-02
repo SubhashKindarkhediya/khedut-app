@@ -323,8 +323,11 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         paddingTop: SPACING.sm,
+        paddingBottom: SPACING.sm + 2,
         gap: SPACING.sm,
-        marginBottom: SPACING.sm + 2,
+        marginBottom: SPACING.md,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
         width: TOUCH_TARGET.smallHeight,

@@ -8,6 +8,8 @@ import { normalizeOptionalString, normalizeToArray, parseSequelizeOrder, toIsoDa
 import type { IPaymentAttributes } from "../../interfaces";
 import { sequelize } from "../../models/psql";
 import { Contact } from "../../models/psql/contactModel";
+import { EquipmentExpense } from "../../models/psql/equipmentExpenseModel";
+import { EquipmentRental } from "../../models/psql/equipmentRentalModel";
 import { Expense } from "../../models/psql/expenseModel";
 import { FarmYear } from "../../models/psql/farmYearModel";
 import { Income } from "../../models/psql/incomeModel";
@@ -125,6 +127,7 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
         farmYearId: string | null;
         farmId: string | null;
         totalPaise: number;
+        unbounded?: boolean;
         counterpartyContactId: string | null;
         expectedDirection: PAYMENT_DIRECTION;
         linkedExpenseId?: string | null;
@@ -203,6 +206,61 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
                 expectedDirection: PAYMENT_DIRECTION.OUT,
                 linkedExpenseId: labour.expenseId ?? null,
                 linkedLabourId: labour.id,
+            };
+        }
+
+        if (targetType === PAYMENT_TARGET_TYPE.EQUIPMENT_RENTAL) {
+            const rental = await EquipmentRental.findByPk(targetId, {
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            });
+            if (!rental || (expectedUserId && rental.userId !== expectedUserId)) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, PAYMENT_ERROR_MESSAGES.TARGET_NOT_FOUND);
+            }
+            return {
+                ownerUserId: rental.userId,
+                farmYearId: rental.farmYearId ?? null,
+                farmId: null,
+                totalPaise: toPaise(rental.totalAmount),
+                counterpartyContactId: rental.partyContactId,
+                expectedDirection: PAYMENT_DIRECTION.IN,
+            };
+        }
+
+        if (targetType === PAYMENT_TARGET_TYPE.EQUIPMENT_EXPENSE) {
+            const eqExpense = await EquipmentExpense.findByPk(targetId, {
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            });
+            if (!eqExpense || (expectedUserId && eqExpense.userId !== expectedUserId)) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, PAYMENT_ERROR_MESSAGES.TARGET_NOT_FOUND);
+            }
+            return {
+                ownerUserId: eqExpense.userId,
+                farmYearId: eqExpense.farmYearId ?? null,
+                farmId: null,
+                totalPaise: toPaise(eqExpense.totalAmount),
+                counterpartyContactId: eqExpense.contactId ?? null,
+                expectedDirection: PAYMENT_DIRECTION.OUT,
+            };
+        }
+
+        if (targetType === PAYMENT_TARGET_TYPE.EQUIPMENT_DRIVER) {
+            const driverContact = await Contact.findByPk(targetId, {
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            });
+            if (!driverContact || (expectedUserId && driverContact.userId !== expectedUserId)) {
+                throw new ApiError(HTTP_STATUS.BAD_REQUEST, PAYMENT_ERROR_MESSAGES.TARGET_NOT_FOUND);
+            }
+            return {
+                ownerUserId: driverContact.userId,
+                farmYearId: null,
+                farmId: null,
+                totalPaise: Number.MAX_SAFE_INTEGER,
+                unbounded: true,
+                counterpartyContactId: driverContact.id,
+                expectedDirection: PAYMENT_DIRECTION.OUT,
             };
         }
 
@@ -293,6 +351,54 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
                 },
                 { transaction },
             );
+            return;
+        }
+
+        if (targetType === PAYMENT_TARGET_TYPE.EQUIPMENT_RENTAL) {
+            const rental = await EquipmentRental.findByPk(targetId, {
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            });
+            if (!rental) {
+                return;
+            }
+            const totalPaise = toPaise(rental.totalAmount);
+            const receivedPaise = await this.sumTargetPaidPaise(PAYMENT_TARGET_TYPE.EQUIPMENT_RENTAL, targetId, transaction);
+            const pendingPaise = Math.max(0, totalPaise - receivedPaise);
+
+            await rental.update(
+                {
+                    receivedAmount: fromPaise(receivedPaise),
+                    pendingAmount: fromPaise(pendingPaise),
+                    paymentStatus: computePaymentStatus(totalPaise, receivedPaise),
+                    ...(actorUserId ? { updatedBy: actorUserId } : {}),
+                },
+                { transaction },
+            );
+            return;
+        }
+
+        if (targetType === PAYMENT_TARGET_TYPE.EQUIPMENT_EXPENSE) {
+            const eqExpense = await EquipmentExpense.findByPk(targetId, {
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            });
+            if (!eqExpense) {
+                return;
+            }
+            const totalPaise = toPaise(eqExpense.totalAmount);
+            const paidPaise = await this.sumTargetPaidPaise(PAYMENT_TARGET_TYPE.EQUIPMENT_EXPENSE, targetId, transaction);
+            const pendingPaise = Math.max(0, totalPaise - paidPaise);
+
+            await eqExpense.update(
+                {
+                    paidAmount: fromPaise(paidPaise),
+                    pendingAmount: fromPaise(pendingPaise),
+                    paymentStatus: computePaymentStatus(totalPaise, paidPaise),
+                    ...(actorUserId ? { updatedBy: actorUserId } : {}),
+                },
+                { transaction },
+            );
         }
     }
 
@@ -306,10 +412,12 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
             const expectedOwner = isAdmin ? payload.userId : actorUserId;
             const target = await this.lockAndLoadTarget(payload.targetType, payload.targetId, expectedOwner, transaction);
 
-            const alreadyPaidPaise = await this.sumTargetPaidPaise(payload.targetType, payload.targetId, transaction, undefined, target);
-            const remainingPaise = Math.max(0, target.totalPaise - alreadyPaidPaise);
-            if (amountPaise > remainingPaise) {
-                throw new ApiError(HTTP_STATUS.BAD_REQUEST, `${PAYMENT_ERROR_MESSAGES.EXCEEDS_PENDING} (Pending: ${fromPaise(remainingPaise)})`);
+            if (!target.unbounded) {
+                const alreadyPaidPaise = await this.sumTargetPaidPaise(payload.targetType, payload.targetId, transaction, undefined, target);
+                const remainingPaise = Math.max(0, target.totalPaise - alreadyPaidPaise);
+                if (amountPaise > remainingPaise) {
+                    throw new ApiError(HTTP_STATUS.BAD_REQUEST, `${PAYMENT_ERROR_MESSAGES.EXCEEDS_PENDING} (Pending: ${fromPaise(remainingPaise)})`);
+                }
             }
 
             let resolvedPartnerContactId = normalizeOptionalString(payload.partnerContactId) ?? null;
@@ -329,7 +437,7 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
             const payment = await this.create(
                 {
                     userId: target.ownerUserId,
-                    farmYearId: target.farmYearId,
+                    farmYearId: target.farmYearId ?? normalizeOptionalString(payload.farmYearId) ?? null,
                     direction: payload.direction ?? target.expectedDirection,
                     targetType: payload.targetType,
                     targetId: payload.targetId,
@@ -394,10 +502,12 @@ export class PaymentService extends SequelizeCommonService<Payment> implements I
                 throw new ApiError(HTTP_STATUS.BAD_REQUEST, PAYMENT_ERROR_MESSAGES.INVALID_AMOUNT);
             }
 
-            const otherPaidPaise = await this.sumTargetPaidPaise(existing.targetType, existing.targetId, transaction, existing.id, target);
-            const maxAllowedPaise = Math.max(0, target.totalPaise - otherPaidPaise);
-            if (newAmountPaise > maxAllowedPaise) {
-                throw new ApiError(HTTP_STATUS.BAD_REQUEST, `${PAYMENT_ERROR_MESSAGES.EXCEEDS_PENDING} (Max allowed: ${fromPaise(maxAllowedPaise)})`);
+            if (!target.unbounded) {
+                const otherPaidPaise = await this.sumTargetPaidPaise(existing.targetType, existing.targetId, transaction, existing.id, target);
+                const maxAllowedPaise = Math.max(0, target.totalPaise - otherPaidPaise);
+                if (newAmountPaise > maxAllowedPaise) {
+                    throw new ApiError(HTTP_STATUS.BAD_REQUEST, `${PAYMENT_ERROR_MESSAGES.EXCEEDS_PENDING} (Max allowed: ${fromPaise(maxAllowedPaise)})`);
+                }
             }
 
             let resolvedPartnerContactId = existing.partnerContactId;

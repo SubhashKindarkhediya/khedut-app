@@ -2,14 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppButton, AppDatePicker, AppInput, AppSelect, AppToastBanner } from "@/components/ui";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppButton, AppDatePicker, AppInput, AppSelect, BottomSheetModal } from "@/components/ui";
 import { COLORS, FONT_SIZES, META_MEMBER_TYPE, PAYMENT_DIRECTION, PAYMENT_MODE, type PAYMENT_TARGET_TYPE, RADIUS, SPACING } from "@/constants";
 import { contactService, paymentService, userFarmMetaService } from "@/services";
 import { showErrorToast } from "@/store";
 import type { IPayment } from "@/types";
-import { extractApiErrorMessage, formatRupees, getTodayIsoDate, sanitizeDecimalInput, useKeyboardVisible } from "@/utils";
+import { extractApiErrorMessage, formatRupees, getTodayIsoDate, sanitizeDecimalInput } from "@/utils";
 import { toRupeePaise } from "@/validations";
 
 interface IPaymentModalProps {
@@ -23,15 +22,27 @@ interface IPaymentModalProps {
     farmId?: string | null;
     editingPayment?: IPayment | null;
     direction?: PAYMENT_DIRECTION;
+    unbounded?: boolean;
     onSuccess?: () => void;
 }
 
 const PAYMENT_MODES_LIST = [PAYMENT_MODE.CASH, PAYMENT_MODE.UPI, PAYMENT_MODE.BANK, PAYMENT_MODE.CHEQUE] as const;
 
-export const PaymentModal = ({ visible, onClose, targetType, targetId, title, maxAmount, farmYearId, farmId, editingPayment, direction = PAYMENT_DIRECTION.OUT, onSuccess }: IPaymentModalProps) => {
+export const PaymentModal = ({
+    visible,
+    onClose,
+    targetType,
+    targetId,
+    title,
+    maxAmount,
+    farmYearId,
+    farmId,
+    editingPayment,
+    direction = PAYMENT_DIRECTION.OUT,
+    unbounded = false,
+    onSuccess,
+}: IPaymentModalProps) => {
     const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
-    const isKeyboardOpen = useKeyboardVisible(visible);
     const queryClient = useQueryClient();
 
     const [amount, setAmount] = useState("");
@@ -54,6 +65,9 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
     });
 
     const isIncome = direction === PAYMENT_DIRECTION.IN;
+    const isEquipmentTarget = targetType.startsWith("EQUIPMENT_");
+    const themeColor = isEquipmentTarget ? COLORS.equipmentPrimary : COLORS.primary;
+    const themeTint = isEquipmentTarget ? COLORS.equipmentPrimaryTint : COLORS.primaryTint;
 
     const partnerPickerOptions = useMemo(() => {
         const partnerIds = new Set(
@@ -86,20 +100,20 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
             setReferenceNo(editingPayment.referenceNo || "");
             setNotes(editingPayment.notes || "");
         } else {
-            setAmount(maxAmount > 0 ? String(Number(maxAmount.toFixed(2))) : "");
+            setAmount(!unbounded && maxAmount > 0 ? String(Number(maxAmount.toFixed(2))) : "");
             setPaymentDate(getTodayIsoDate());
             setPaymentMode(PAYMENT_MODE.CASH);
             setPartnerContactId("");
             setReferenceNo("");
             setNotes("");
         }
-    }, [visible, editingPayment, maxAmount, contacts]);
+    }, [visible, editingPayment, maxAmount, unbounded, contacts]);
 
     const saveMutation = useMutation({
         mutationFn: async () => {
             const amountPaise = toRupeePaise(amount);
             const maxAllowedPaise = editingPayment ? toRupeePaise(maxAmount) + toRupeePaise(editingPayment.amount) : toRupeePaise(maxAmount);
-            if (amountPaise <= 0 || amountPaise > maxAllowedPaise) {
+            if (amountPaise <= 0 || (!unbounded && amountPaise > maxAllowedPaise)) {
                 throw new Error(isIncome ? t("validation.receivedAmountInvalid") : t("validation.paidAmountInvalid"));
             }
             if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate.trim())) {
@@ -124,6 +138,7 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
                 amount: Number(amount),
                 paymentDate: paymentDate.trim(),
                 paymentMode,
+                ...(farmYearId ? { farmYearId } : {}),
                 ...(partnerContactId ? { partnerContactId } : {}),
                 referenceNo: referenceNo.trim() || null,
                 notes: notes.trim() || null,
@@ -140,6 +155,11 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
                 queryClient.invalidateQueries({ queryKey: ["pendingDues"] }),
                 queryClient.invalidateQueries({ queryKey: ["settlementCalculate"] }),
                 queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+                queryClient.invalidateQueries({ queryKey: ["equipmentRentals"] }),
+                queryClient.invalidateQueries({ queryKey: ["equipmentRental", targetId] }),
+                queryClient.invalidateQueries({ queryKey: ["equipmentExpenses"] }),
+                queryClient.invalidateQueries({ queryKey: ["equipmentExpense", targetId] }),
+                queryClient.invalidateQueries({ queryKey: ["equipmentReport"] }),
             ]);
             onSuccess?.();
             onClose();
@@ -153,97 +173,68 @@ export const PaymentModal = ({ visible, onClose, targetType, targetId, title, ma
     const effectiveMaxDisplay = editingPayment ? maxAmount + Number(editingPayment.amount || 0) : maxAmount;
 
     return (
-        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.backdrop}>
-                <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-                <View style={[styles.sheet, isKeyboardOpen && [styles.sheetFullScreen, { paddingTop: Math.max(insets.top, SPACING.sm) }]]}>
-                    {!isKeyboardOpen ? <View style={styles.dragHandle} /> : null}
-                    <View style={styles.header}>
-                        <View style={styles.headerTextCol}>
-                            <Text style={styles.title} numberOfLines={1}>
-                                {editingPayment ? t("actions.edit") : isIncome ? t("incomes.receiveNowBtn") : t("expenses.payNowBtn")}
-                            </Text>
-                            <Text style={styles.subtitle} numberOfLines={1}>
-                                {title} • {isIncome ? t("incomes.pendingLabel") : t("expenses.pendingLabel")}: {formatRupees(effectiveMaxDisplay)}
-                            </Text>
-                        </View>
-                        <Pressable onPress={onClose} hitSlop={8}>
-                            <X size={20} color={COLORS.textSecondary} />
-                        </Pressable>
-                    </View>
-
-                    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-                        <AppInput
-                            label={isIncome ? t("incomes.receivedAmountLabel") : t("expenses.paidAmountLabel")}
-                            placeholder="0"
-                            keyboardType="decimal-pad"
-                            prefixText="₹"
-                            value={amount}
-                            onChangeText={(text) => setAmount(sanitizeDecimalInput(text))}
-                        />
-
-                        <AppDatePicker label={t("expenses.dateLabel")} value={paymentDate} onChange={setPaymentDate} allowClear={false} />
-
-                        <Text style={styles.fieldLabel}>{t("expenses.paymentModeLabel")}</Text>
-                        <View style={styles.modesRow}>
-                            {PAYMENT_MODES_LIST.map((mode) => {
-                                const isSelected = paymentMode === mode;
-                                return (
-                                    <Pressable key={mode} onPress={() => setPaymentMode(mode)} style={[styles.modePill, isSelected && styles.modePillActive]}>
-                                        <Text style={[styles.modeText, isSelected && styles.modeTextActive]}>{t(`expenses.paymentModes.${mode}`)}</Text>
-                                    </Pressable>
-                                );
-                            })}
-                        </View>
-
-                        {partnerPickerOptions.length > 1 ? (
-                            <AppSelect
-                                label={isIncome ? t("incomes.receivedByLabel") : t("expenses.paidByLabel")}
-                                value={partnerContactId}
-                                options={partnerPickerOptions}
-                                onChange={setPartnerContactId}
-                            />
-                        ) : null}
-
-                        <AppInput label={t("expenses.referenceNoLabel")} placeholder="UPI Ref / Bill No." value={referenceNo} onChangeText={setReferenceNo} />
-
-                        <AppInput label={t("expenses.notesLabel")} placeholder={t("expenses.notesPlaceholder")} value={notes} onChangeText={setNotes} />
-
-                        <AppButton title={t("common.save")} onPress={() => saveMutation.mutate()} loading={saveMutation.isPending} style={styles.saveBtn} />
-                    </ScrollView>
+        <BottomSheetModal visible={visible} onClose={onClose} maxHeightPct="88%" showToastBanner contentStyle={styles.sheetOverride}>
+            <View style={styles.header}>
+                <View style={styles.headerTextCol}>
+                    <Text style={styles.title} numberOfLines={1}>
+                        {editingPayment ? t("actions.edit") : isIncome ? t("incomes.receiveNowBtn") : t("expenses.payNowBtn")}
+                    </Text>
+                    <Text style={styles.subtitle} numberOfLines={1}>
+                        {unbounded ? title : `${title} • ${isIncome ? t("incomes.pendingLabel") : t("expenses.pendingLabel")}: ${formatRupees(effectiveMaxDisplay)}`}
+                    </Text>
                 </View>
-                <AppToastBanner />
-            </KeyboardAvoidingView>
-        </Modal>
+                <Pressable onPress={onClose} hitSlop={8}>
+                    <X size={20} color={COLORS.textSecondary} />
+                </Pressable>
+            </View>
+
+            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+                <AppInput
+                    label={isIncome ? t("incomes.receivedAmountLabel") : t("expenses.paidAmountLabel")}
+                    placeholder="0"
+                    keyboardType="decimal-pad"
+                    prefixText="₹"
+                    value={amount}
+                    onChangeText={(text) => setAmount(sanitizeDecimalInput(text))}
+                />
+
+                <AppDatePicker label={t("expenses.dateLabel")} value={paymentDate} onChange={setPaymentDate} allowClear={false} />
+
+                <Text style={styles.fieldLabel}>{t("expenses.paymentModeLabel")}</Text>
+                <View style={styles.modesRow}>
+                    {PAYMENT_MODES_LIST.map((mode) => {
+                        const isSelected = paymentMode === mode;
+                        return (
+                            <Pressable key={mode} onPress={() => setPaymentMode(mode)} style={[styles.modePill, isSelected && { borderColor: themeColor, backgroundColor: themeTint }]}>
+                                <Text style={[styles.modeText, isSelected && { color: themeColor }]}>{t(`expenses.paymentModes.${mode}`)}</Text>
+                            </Pressable>
+                        );
+                    })}
+                </View>
+
+                {partnerPickerOptions.length > 1 ? (
+                    <AppSelect label={isIncome ? t("incomes.receivedByLabel") : t("expenses.paidByLabel")} value={partnerContactId} options={partnerPickerOptions} onChange={setPartnerContactId} />
+                ) : null}
+
+                {!targetType.startsWith("EQUIPMENT_") ? <AppInput label={t("expenses.referenceNoLabel")} placeholder="UPI Ref / Bill No." value={referenceNo} onChangeText={setReferenceNo} /> : null}
+
+                <AppInput label={t("expenses.notesLabel")} placeholder={t("expenses.notesPlaceholder")} value={notes} onChangeText={setNotes} />
+            </ScrollView>
+
+            <View style={styles.footer}>
+                <AppButton title={t("common.save")} onPress={() => saveMutation.mutate()} loading={saveMutation.isPending} primaryColor={themeColor} />
+            </View>
+        </BottomSheetModal>
     );
 };
 
 const styles = StyleSheet.create({
-    backdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "flex-end",
-    },
-    sheet: {
-        backgroundColor: COLORS.surface,
-        borderTopLeftRadius: RADIUS.xl,
-        borderTopRightRadius: RADIUS.xl,
-        maxHeight: "88%",
+    sheetOverride: {
+        paddingHorizontal: 0,
         paddingTop: SPACING.sm,
     },
-    sheetFullScreen: {
-        flex: 1,
-        maxHeight: "100%",
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-    },
-    dragHandle: {
-        width: 40,
-        height: 4,
-        borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.border,
-        alignSelf: "center",
-        marginBottom: SPACING.sm,
+    scrollArea: {
+        flexShrink: 1,
     },
     header: {
         flexDirection: "row",
@@ -271,7 +262,14 @@ const styles = StyleSheet.create({
     },
     body: {
         padding: SPACING.md,
-        paddingBottom: SPACING.xl,
+        paddingBottom: SPACING.md,
+    },
+    footer: {
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm + 2,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.border,
+        backgroundColor: COLORS.surface,
     },
     fieldLabel: {
         fontSize: FONT_SIZES.sm,
@@ -304,8 +302,5 @@ const styles = StyleSheet.create({
     },
     modeTextActive: {
         color: COLORS.primary,
-    },
-    saveBtn: {
-        marginTop: SPACING.xs,
     },
 });

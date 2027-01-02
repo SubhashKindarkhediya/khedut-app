@@ -318,7 +318,10 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         paddingTop: SPACING.sm,
-        marginBottom: SPACING.sm + 2,
+        paddingBottom: SPACING.sm + 2,
+        marginBottom: SPACING.md,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
         gap: SPACING.sm,
     },
     backBtn: {

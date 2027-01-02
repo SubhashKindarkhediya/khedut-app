@@ -294,7 +294,10 @@ const styles = StyleSheet.create({
         alignItems: "center",
         paddingHorizontal: SPACING.md,
         paddingTop: SPACING.sm,
-        paddingBottom: SPACING.xs,
+        paddingBottom: SPACING.sm + 2,
+        marginBottom: SPACING.xs + 2,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
         gap: SPACING.sm,
     },
     backBtn: {
